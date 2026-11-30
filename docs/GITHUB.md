@@ -42,6 +42,23 @@ gh auth login   # if needed
 git push -u github main
 ```
 
+### 2b. If GitHub already has an “Initial commit” (README only)
+
+That is normal if you checked **Add a README** on github.com. The real app history lives on **Origin** (`a4f6345` and earlier). Push from WSL and **replace** the stub history:
+
+```bash
+origin auth login
+origin repo clone sswanick/FavoriteThings
+cd FavoriteThings
+
+git remote add github git@github.com:StephenSwanick/FavoriteThings.git
+git push -u github main --force-with-lease
+```
+
+`--force-with-lease` overwrites GitHub’s lone README commit with Origin’s full tree. You are not losing app code—only GitHub’s placeholder.
+
+**Public vs private:** You can keep the repo public, but for a school/community app you may want **Settings → Change visibility → Private** after the push.
+
 ### 4. (Recommended) Mirror GitHub → Origin in Cursor
 
 So future **`git push`** from cloud agents lands on **GitHub** and Origin stays in sync:
