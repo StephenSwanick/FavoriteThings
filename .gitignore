@@ -20,6 +20,9 @@
 # production
 /build
 
+# clerk local dev instance
+.clerk/
+
 # misc
 .DS_Store
 *.pem
