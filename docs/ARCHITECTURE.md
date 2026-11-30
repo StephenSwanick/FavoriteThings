@@ -1,134 +1,138 @@
-# GradeKind — architecture
+# Favorite Things — architecture
 
 Multi-school app for teacher favorites, treat delivery, and (later) pooled gifts with Stripe Connect.
 
-**Accounts you have:** GitHub, Vercel, Render, MongoDB Atlas.  
+**Accounts you have:** GitHub, Vercel, Render, MongoDB Atlas, **Clerk**.  
 **Later:** custom domain, Stripe Connect, Reloadly (or similar).
 
 ---
 
-## Stack (recommended)
+## Stack
 
 | Layer | Service | Role |
 |-------|---------|------|
 | **App** | **Vercel** | Next.js (App Router): UI, Route Handlers, Server Actions |
-| **Database** | **MongoDB Atlas** | Multi-tenant data (`schoolId` on every document) |
-| **Source** | **GitHub** | Repo; push → Vercel preview + production |
-| **Jobs / webhooks** | **Render** (phase 2) | Stripe webhooks, pool-deadline cron, email retries—only when Vercel cron / short handlers aren’t enough |
-| **Auth** | **Auth.js (NextAuth v5)** | Teacher + coordinator sessions; parent verified-email later |
-| **Payments** | **Stripe Connect** (phase 2) | Checkout + `application_fee`; env vars on Vercel |
-
-**Why not SQLite on Vercel:** serverless has no durable local disk; Atlas matches multi-school growth and what you already have.
-
-**Why Vercel first, Render later:** Almost everything is request/response in v1. Add Render when you need a always-on webhook worker or long jobs.
+| **Database** | **MongoDB Atlas** | Schools, grades, teachers, pools—**not** primary identity store |
+| **Auth** | **Clerk** | Sign-in, sessions, teacher/coordinator accounts; orgs optional per school |
+| **Source** | **GitHub** | Repo → Vercel deploys |
+| **Jobs** | **Render** (phase 2) | Stripe webhooks, cron—when Vercel isn’t enough |
+| **Payments** | **Stripe Connect** (phase 2) | Checkout + `application_fee` |
 
 ```text
-                    ┌─────────────┐
-  Parents/Teachers  │   Vercel    │
-  ─────────────────►│  Next.js    │
-                    │  API/UI     │
-                    └──────┬──────┘
-                           │ MONGODB_URI
-                    ┌──────▼──────┐
-                    │ MongoDB     │
-                    │ Atlas       │
-                    └─────────────┘
-
-        (phase 2)   ┌─────────────┐
-  Stripe webhooks──►│ Render      │──► same Atlas
-                    │ worker      │
-                    └─────────────┘
+  Parents (often guest)     Teachers / Coordinators
+         │                            │
+         │                            ▼
+         │                    ┌───────────────┐
+         └───────────────────►│ Vercel        │
+                              │ Favorite Things│
+                              └───────┬───────┘
+                    ┌─────────────────┼─────────────────┐
+                    ▼                 ▼                 ▼
+             MongoDB Atlas      Clerk (auth)      Stripe (later)
+             app data           userId, session
 ```
+
+**Division of responsibility**
+
+| Concern | Clerk | Mongo |
+|---------|-------|-------|
+| Password / OAuth / session | Yes | No |
+| `clerkUserId` → teacher profile | User id only | Yes (`users`, `teachers`) |
+| Favorites, treats, pools | No | Yes |
+| School / grade tenancy | Optional **Organizations** | `schoolId` on every doc |
+
+---
+
+## Clerk — using your existing account
+
+Yes. In the [Clerk Dashboard](https://dashboard.clerk.com), you do **not** need a new Clerk “account” (login). You add a **new Application** for Favorite Things inside the same workspace:
+
+1. **Create application** → name it **Favorite Things** (separate from any other apps you run on Clerk).
+2. Copy keys into Vercel / `.env`:
+   - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
+   - `CLERK_SECRET_KEY`
+3. **Paths** (Clerk → Paths): set sign-in/sign-up URLs to match Next routes (e.g. `/sign-in`, `/sign-up`).
+4. **Social / email**: enable what teachers use (Google + email is typical).
+5. **Roles** (pick one pattern):
+   - **Simple (v1):** `publicMetadata.role` = `teacher` | `coordinator` after onboarding.
+   - **Scaled:** **Clerk Organizations** = one org per `school`; org roles `admin` (coordinator), `member` (teacher).
+
+Each Clerk **application** has its own user database. Users from another app in the same Clerk account **do not** automatically appear in Favorite Things unless you migrate or they sign up again (by design).
+
+**Parents:** stay **unsigned** for browsing/treats in v1. For pledges later: Stripe Checkout email and/or Clerk sign-in only when paying—optional.
+
+**Webhooks (recommended):** `user.created`, `user.updated` → sync `email` / name into Mongo `users` collection keyed by `clerkUserId`.
 
 ---
 
 ## Tenancy and security
 
-- Every query is scoped by `schoolId` (and `gradeId` where relevant).
-- **Unlisted** schools: only people with slug + optional `joinCode` can pledge (when payments exist).
-- **Teacher:** must register (school email magic link or Google) to edit favorites and gift-delivery email.
-- **Parent:** no standing account in v1; **grade `joinCode`** for sensitive actions; verified email before pledge (phase 2).
-- **Coordinator:** registered user + secret `coordinatorToken` for dashboard until full role UI.
+- All Mongo queries scoped by `schoolId` (and `gradeId`).
+- Unlisted schools: slug + optional `joinCode` for sensitive actions.
+- **Teacher:** Clerk sign-in → link or create `teachers` doc → edit favorites.
+- **Coordinator:** Clerk sign-in + `coordinator` role (metadata or org admin) → grade dashboard.
+- **Parent:** no Clerk required in v1 for read/claim; pledge flow TBD with Stripe.
 
 ---
 
-## Core collections (Mongo)
+## Core collections (Mongoose / Mongo)
 
 | Collection | Purpose |
 |------------|---------|
-| `schools` | `slug`, `name`, settings |
-| `grades` | `schoolId`, `slug`, `joinCode`, `coordinatorUserId`, `stripeAccountId?` |
-| `users` | email, `role` (`teacher` \| `coordinator` \| `parent`), `schoolIds[]` |
-| `teachers` | `gradeId`, `userId?`, `room`, favorites fields, `giftEmail` |
-| `treatSlots` | weekly cookie/treat assignment per teacher |
-| `giftPools` | goal, `collectedCents`, deadline, `teacherId`, `status` |
-| `pledges` | `giftPoolId`, `amountCents`, `parentEmail?`, `stripeSessionId?`, `status` |
+| `schools` | `slug`, `name` |
+| `grades` | `schoolId`, `slug`, `joinCode`, `coordinatorClerkId`, `stripeAccountId?` |
+| `users` | `clerkUserId`, email, `role`, `schoolIds[]` |
+| `teachers` | `gradeId`, `schoolId`, `clerkUserId?`, room, favorites, `giftEmail` |
+| `treatSlots` | weekly treat per teacher |
+| `giftPools` | goal, `collectedCents`, deadline, status |
+| `pledges` | amounts, Stripe session ids |
 
-Indexes: `{ schoolId: 1, slug: 1 }`, `{ gradeId: 1 }`, `{ userId: 1 }`, `{ "teachers.token": 1 }` (if legacy token links used during migration).
+Index examples: `{ schoolId: 1, slug: 1 }`, `{ clerkUserId: 1 }`, `{ gradeId: 1 }`.
 
 ---
 
-## What to build first (order)
+## Build order (Mongo + Clerk from the start)
 
-### Milestone 0 — Foundation (do this first)
+### Milestone 0 — Foundation
 
-1. **GitHub** — push repo; connect **Vercel** (root directory, `npm run build`).
-2. **Atlas** — free cluster, database user, `MONGODB_URI` in Vercel env (and local `.env`).
-3. **Replace Prisma/SQLite** with **Mongoose** (or Prisma `mongodb` provider)—single `db.ts` connection cached for serverless.
-4. **Env contract** — document `MONGODB_URI`, `AUTH_SECRET`, `NEXTAUTH_URL` (Vercel URL until custom domain).
+1. GitHub → Vercel; `MONGODB_URI` on Vercel.
+2. **New Clerk application** “Favorite Things”; keys on Vercel.
+3. **Mongoose** connection (`src/lib/db.ts`); no Prisma/SQLite.
+4. `@clerk/nextjs` — `ClerkProvider`, middleware, sign-in/up pages.
 
-No Stripe, no domain, no Render.
+### Milestone 1 — Product spine
 
-### Milestone 1 — Product spine (first usable slice)
+1. Teacher: sign in with Clerk → `/teacher/profile` favorites form.
+2. Coordinator: role in metadata → grade dashboard.
+3. Public `/{schoolSlug}/{gradeSlug}` grade board (no Clerk).
+4. Seed script for demo school.
+5. Deploy on `*.vercel.app`.
 
-1. **Auth.js** — magic link email (dev: log link to console or use Resend later).
-2. **Teacher flow** — register → claim/create teacher profile → favorites form + gift email.
-3. **Grade board** — public `/{schoolSlug}/{gradeSlug}` (join code gate optional off in dev).
-4. **Coordinator dashboard** — manage teachers, treat checklist (delivered toggle), create gift pool **stub** (no pay).
-5. **Seed script** — one demo school + one real-shaped grade.
-6. **Deploy** — verify on `*.vercel.app`.
+### Milestone 2+
 
-### Milestone 2 — Money (when Stripe account exists)
-
-1. Stripe Connect Express onboarding on grade/coordinator.
-2. Checkout Session with `application_fee_amount`.
-3. Webhook: `checkout.session.completed` → update `pledges` + `giftPools.collectedCents`.
-4. Start on **Vercel Route Handler**; move to **Render** if you need retries/idempotency store.
-
-### Milestone 3 — Fulfillment
-
-1. Coordinator “Close pool” → manual mark sent.
-2. Reloadly (or similar) one-shot eGift to `teacher.giftEmail`.
-
-### Milestone 4 — Growth
-
-1. Custom domain on Vercel.
-2. Second school via seed/admin (growth policy TBD).
-3. Parent verified-email gate on pledge.
+Stripe Connect, pools, Render webhooks if needed.
 
 ---
 
 ## Local development
 
 ```bash
-cp .env.example .env   # MONGODB_URI, AUTH_SECRET
+cp .env.example .env
+# MONGODB_URI, Clerk keys, CLERK_WEBHOOK_SECRET (optional locally)
 npm install
-npm run dev            # port 3847 (avoid 3000 collisions)
-npm run seed           # once seed exists
+npm run dev -- -p 3847
+npm run seed
 ```
 
 ---
 
-## What we are *not* starting with
+## Env vars
 
-- Render (until webhooks/cron justify it)
-- Stripe / Reloadly keys (stub UI only)
-- Custom domain
-- Full parent accounts
-- PTA nonprofit Stripe
+See `.env.example`. Clerk + `MONGODB_URI` are required for a running app; Stripe later.
 
 ---
 
-## Current repo note
+## Repo status
 
-The repo still has **Prisma + SQLite** from an early scaffold. **Milestone 0** removes that in favor of **MongoDB Atlas** before feature work.
+- **Data:** Mongoose + Mongo only (Prisma removed).
+- **Auth:** Plan is **Clerk**; remove any leftover NextAuth packages when adding `@clerk/nextjs`.
