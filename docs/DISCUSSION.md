@@ -240,9 +240,91 @@ Parents browsing treats may stay **unauthenticated** until pay or until school r
 | `clerkUserId` | Optional |
 | `email` | Primary key for guests |
 | `displayName` | Optional |
-| `gradeIds[]` | Grades they’ve joined via code (audit only) |
 
 No child names or student IDs in v1 unless school explicitly opts in (privacy).
+
+---
+
+## Parents with kids in multiple grades
+
+One parent identity (one email / one Clerk user) may belong to **several grades**, even at the **same school** (two kids → two grades). They should **not** see every grade in the district—only what they’re **invited** to.
+
+### Model: allowed lists (Mongo), not Clerk JSON blobs
+
+Use **first-class documents** (or one parent document with an embedded array) in Mongo. Do **not** rely on Clerk `publicMetadata` for the full allow list—it doesn’t scale and is awkward to query.
+
+**Concept:** each parent has an **`allowances`** list: scoped grants `(school, grade) → what they may do`.
+
+#### Option A — embedded on `Parent`
+
+```json
+{
+  "email": "parent@example.com",
+  "clerkUserId": "user_xxx",
+  "allowances": [
+    {
+      "schoolId": "…",
+      "gradeId": "…",
+      "status": "active",
+      "invitedBy": { "clerkUserId": "…", "role": "coordinator" },
+      "invitedAt": "2026-11-30T…",
+      "permissions": ["view_board", "claim_treat", "pledge"]
+    },
+    {
+      "schoolId": "…",
+      "gradeId": "…",
+      "status": "active",
+      "invitedBy": { "clerkUserId": "…", "role": "school_admin" },
+      "permissions": ["view_board", "claim_treat", "pledge"]
+    }
+  ]
+}
+```
+
+#### Option B — separate `GradeInvitation` / `ParentAllowance` collection (often cleaner)
+
+One document per invite (easier indexes, revoke one grade without rewriting parent doc):
+
+```json
+{
+  "email": "parent@example.com",
+  "clerkUserId": "user_xxx",
+  "schoolId": "…",
+  "gradeId": "…",
+  "status": "pending | active | revoked",
+  "permissions": ["view_board", "claim_treat", "pledge"],
+  "invitedByClerkId": "…",
+  "invitedByRole": "school_admin | coordinator"
+}
+```
+
+**Authorization check:** “Can this parent pledge on pool P?” → pool has `schoolId` + `gradeId`; parent must have **active** allowance for that pair with `pledge` in `permissions`.
+
+### Who can invite
+
+| Inviter | Scope |
+|---------|--------|
+| **School Admin** | Any grade in **their** school |
+| **Grade Coordinator** | Only **their** grade(s) |
+| **FT Admin** | Any (support) |
+
+Invite by **email**; optional display name. Parent may already have Clerk from another grade—same user, new allowance row.
+
+### Parent UX
+
+- After sign-in: **“Your grades”** picker if `allowances.length > 1` (same school, two grades).
+- Deep links: `/schools/{schoolSlug}/grades/{gradeSlug}` still work; middleware checks allowance, not just join code.
+- **Join code** can remain a **bulk invite** path (enter code → creates `pending` allowance for that grade); school admin may disable codes and use email-only invites.
+
+### What allowed lists are *not*
+
+- Not a free-form JSON ACL for every API field—keep a **small fixed permission enum**.
+- Not per-recipient unless needed later (`pledge` is per pool; pool already ties to one recipient).
+- Not student roster data—invite is to **grade community**, not “child A in 3rd.”
+
+### Cross-school
+
+Same parent, two schools (e.g. move or divorced households): two allowance rows, different `schoolId`s. Clerk org membership may differ per school; **allowances** remain source of truth for parent visibility.
 
 ---
 
