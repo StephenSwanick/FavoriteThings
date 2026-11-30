@@ -1,20 +1,37 @@
 import Link from "next/link";
+import { AppHeader } from "@/components/app-header";
 
 export default function Home() {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-4 py-16">
-      <main className="w-full max-w-lg space-y-6 text-center">
-        <h1 className="text-2xl font-semibold">Favorite Things</h1>
-        <p className="text-muted-foreground text-sm">
-          Planning repo. Product context: docs/DISCUSSION.md
-        </p>
-        <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Link href="/sign-in" className="underline text-sm">
-            Sign in
-          </Link>
-          <Link href="/dashboard" className="underline text-sm">
-            Dashboard
-          </Link>
+    <div className="flex min-h-full flex-1 flex-col">
+      <AppHeader showAuth={false} />
+      <main className="app-container flex flex-1 flex-col justify-center py-12 pb-[max(3rem,env(safe-area-inset-bottom))]">
+        <div className="space-y-8 text-center">
+          <div className="space-y-3">
+            <p className="text-sm font-medium text-muted-foreground">
+              School appreciation, simplified
+            </p>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              Favorite Things
+            </h1>
+            <p className="text-base leading-relaxed text-muted-foreground">
+              A calm place for grade teams to share staff favorites and
+              coordinate treats—built for your phone first.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+            <Link href="/sign-in" className="btn-primary">
+              Sign in
+            </Link>
+            <Link href="/sign-up" className="btn-secondary">
+              Create account
+            </Link>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Product plans live in{" "}
+            <span className="font-medium text-foreground">docs/DISCUSSION.md</span>
+            .
+          </p>
         </div>
       </main>
     </div>

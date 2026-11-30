@@ -1,20 +1,50 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
+  --background: #fafaf9;
   --foreground: #171717;
   --muted-foreground: #737373;
+  --border: #e7e5e4;
+  --card: #ffffff;
+  --accent: #047857;
+  --accent-foreground: #ffffff;
+  --ring: #059669;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-card: var(--card);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ring: var(--ring);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --radius-lg: 0.5rem;
+}
+
+html {
+  font-family: var(--font-sans), system-ui, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  .app-container {
+    @apply mx-auto w-full max-w-md px-4;
+  }
+
+  .btn-primary {
+    @apply inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-medium text-accent-foreground transition-colors duration-150 hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-auto sm:min-w-[8rem];
+  }
+
+  .btn-secondary {
+    @apply inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border bg-card px-4 text-base font-medium text-foreground transition-colors duration-150 hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-auto sm:min-w-[8rem];
+  }
 }
