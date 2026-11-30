@@ -34,7 +34,7 @@ Multi-school platform, not one grade only. First tenant can be one real school; 
 
 1. **Recipient favorites** — coffee, treats, stores, allergies, wishlist (products), gift email; **recipients register** and own their profile (teachers first).
 2. **Treat delivery** — coordinator checklist: who brings what, delivered in the hallway (phone-first).
-3. **Pooled gifts** (later) — one goal per recipient (e.g. $150); pledges; **one** gift at close (not six separate cards).
+3. **Pooled gifts** — **core product:** class (or group) chips in; recipient gets **one presented gift at close**, not twenty micro-cards or Venmo chaos. **100% honest** labeling at pledge time (see **Pooled gifting** below).
 
 ### Auth and accounts
 
@@ -73,8 +73,95 @@ No Prisma/SQLite. No nonprofit Stripe path for pricing.
 
 - Instant pledge → **coordinator Connect account** (contributors’ money not on platform balance).
 - Platform keeps **application fee** only.
-- At close: coordinator buys one card or API sends one eGift to recipient `giftEmail` on profile.
+- At close: fulfill per **redemption intent** segments (Amazon vs flexible); see **Pooled gifting**.
 - Contributors and coordinators use **Clerk**; pledging requires a signed-in account.
+
+## Pooled gifting (core product)
+
+**Thesis:** Donors contribute to a **named pool** for one recipient. At close, the recipient gets **one dignified fulfillment moment** (and optional group card messages) — not N separate gift codes and not opaque Venmo cash.
+
+**Why one pool beats many small cards (recipient value):**
+
+- One spendable balance vs many redemptions and forgotten codes.
+- One social story (“your class did this”) vs transactional micro-gifts.
+- Works with **surprise mode** — single reveal at close.
+
+**Honesty rule:** Never show “you bought a $25 Amazon gift card” unless that pledge is **earmarked** and fulfilled as Amazon at close. No bait-and-switch to cash without disclosure on the pool page.
+
+### Donor choice: Amazon vs flexible
+
+At checkout, contributors pick **intent** (one extra tap):
+
+| Intent | Donor-facing (example) | Fulfillment at close |
+|--------|------------------------|----------------------|
+| `amazon` | “Add $25 to **Ms. Lee’s Amazon gift**” | **Amazon eGift** for the **Amazon segment** total (pooled, usually one code) |
+| `flexible` | “Add $25 to **Ms. Lee’s class gift** (her choice)” | **Choice card, prepaid Visa, or other allowed method** — recipient chooses how to use **flexible** funds |
+
+**One `giftPool` per recipient**, two ledger segments:
+
+- `amazonCollectedCents` — sum of paid pledges with `redemptionIntent: amazon`
+- `flexibleCollectedCents` — sum of paid pledges with `redemptionIntent: flexible`
+
+UI: dual progress (two thermometers or one bar with both totals). Treasurer exports include both columns.
+
+**Defaults:** If `favoriteStore` is Amazon, pre-highlight Amazon lane; always show flexible (“or let her choose how to use it”).
+
+**At close:**
+
+1. Amazon segment → API or manual Amazon eGift to `giftEmail` for ≤ `amazonCollectedCents` (skip if zero).
+2. Flexible segment → choice card / prepaid / approved method for `flexibleCollectedCents` (skip if zero).
+3. Recipient gets **one summary**; may contain two line items.
+
+**Do not:**
+
+- Issue **per-donor** claim codes for the default pooled model.
+- Allow Amazon segment to be **cashed out to bank** without pool-page policy that Amazon pledges are for Amazon spend (Amazon balance is not bank-withdrawable for recipients in the usual sense — “cash-like” lives in the **flexible** segment).
+
+**“Cash out”** means prepaid Visa or bank payout via Connect/aggregator — **flexible bucket only**, with fees disclosed to recipient, not hidden from donors.
+
+### Copy and receipts (v1)
+
+**Pool page (before pay):** “Contributions are combined into a class gift for [Name]. **Amazon** gifts are sent as Amazon eGift cards. **Flexible** gifts are fulfilled at close so [Name] can choose how to use them (gift card options vary).”
+
+**Checkout button labels** must match intent. **Receipt:** pool title, amount, intent (`amazon` | `flexible`), date, fees — not individual Amazon SKUs unless literally issued per pledge (avoid).
+
+**Avoid:** Amazon-themed art on a generic pool without intent split; receipts that say “Amazon Gift Card” for flexible pledges.
+
+### Fulfillment partners
+
+Manual coordinator buy at close is OK for v0; target aggregator API (Reloadly, Tremendous, Giftronaut, etc.). Direct Amazon Incentives API at higher volume. Wholesale spread thin at PTA scale — revenue is **application fee on pledges**, not card margin.
+
+### PTA wedge (free ops, paid pools)
+
+Free: favorites, treats, boards, appreciation-week templates, print/QR, branding. PTAs advocate when room parents stop being the notification layer. **Do not** rebuild PTO Insider’s paid Canva vault in v1 — match **Faculty Faves–class** ops plus live coordination and pools.
+
+### Build order (pools + honesty)
+
+1. Favorites + branding + print/QR  
+2. Treat checklist + grade activity feed (in-app; see below)  
+3. Pooled gifts + `redemptionIntent` + Stripe Connect + treasurer export  
+4. Optional SMS treat confirm; group card on pledge (later)
+
+## Activity and notifications
+
+**Not ParentSquare:** narrow, event-driven updates from claims, delivery, pool milestones — no free-form class chat.
+
+**Grade-scoped feed:** e.g. “A family claimed cookies for Ms. Lee · Tuesday.” Subscribers = signed-in parents with allowance for that grade; public board may update without push.
+
+**Channels:** In-app feed first; **email digest** (daily cap); optional **SMS** (Twilio-class pricing ~$0.01+/segment US — not free; default email, SMS opt-in). Inbound SMS for treat confirm (`YES` / session token) via Render webhook — see future schema `smsOptIn`, audit log, 10DLC.
+
+**MVP:** Live timeline on board; “Follow this grade” → email when activity.
+
+## Competitive landscape (summary)
+
+| Competitor | They do | We do |
+|------------|---------|--------|
+| **Faculty Faves / PTO Insider** | Staff favorites, print, embed; paid vault & staff caps | Same favorites free + **live treats + pooled pay** |
+| **SignUpGenius** | Sign-ups, payments, reminders | Favorites + **one pool / honest gift story** |
+| **EZWishlist / giftYou** | Wishlists, no money | Money + coordination |
+| **Collctiv / GroupTogether** | Group cash + cards | **Favorites + school tenancy + allowances + surprise** |
+
+Give away **operations** PTAs feel daily; let PTO Insider keep **$10/mo Canva** unless we later partner.
 
 ## Clerk
 
@@ -87,12 +174,6 @@ No Prisma/SQLite. No nonprofit Stripe path for pricing.
 - Ship **responsive web** first.
 - Native **Apple + Android:** likely **Expo**, same Clerk app + Mongo + HTTPS APIs (not a second backend).
 - Design APIs so mobile can call them when building.
-
-## Competitive note
-
-Faculty Faves has right fields, wrong product (printouts, membership vault). School wedge: live grade board + coordinator checklist + modern UX; spreads by grade link.
-
-Broader landscape: wishlist tools (EZWishlist, giftYou) avoid money; corporate reward APIs (Tremendous, Giftogram, etc.) are B2B, not parent UX. Differentiation is **pooled pay + presented gift** on a **persistent user network**, not one more signup sheet.
 
 ## Roles (full implementation)
 
@@ -231,21 +312,26 @@ Public or join-code **browsing** may stay unauthenticated per school policy; **c
 
 | Field | Notes |
 |-------|--------|
-| `schoolId`, `gradeId`, `recipientId` | |
+| `schoolId`, `gradeId`, `recipientId` | `schoolId` / `gradeId` optional later for non-school pools |
 | `title` | e.g. “Holiday thank-you — Ms. Lee” |
-| `goalCents` | |
-| `collectedCents` | From paid pledges |
+| `goalCents` | Optional display goal |
+| `collectedCents` | Sum of paid pledges (all intents) |
+| `amazonCollectedCents` | Paid pledges with `redemptionIntent: amazon` |
+| `flexibleCollectedCents` | Paid pledges with `redemptionIntent: flexible` |
 | `deadline` | |
 | `status` | `open` \| `funded` \| `closed` \| `gift_sent` |
-| `preferredStore` | From favorites or override |
+| `preferredStore` | From favorites; drives checkout default, not a promise per pledge |
+| `poolDisclosureText` | Optional override; default Amazon/flexible language |
 | `closedAt`, `giftSentAt` | |
+| **Fulfillment records** | Per segment: `amazonFulfillment`, `flexibleFulfillment` (API ids, amounts, `sentAt`) |
 
-### Pledge (parent donor)
+### Pledge (contributor)
 
 | Field | Notes |
 |-------|--------|
 | `giftPoolId` | |
 | `amountCents` | |
+| `redemptionIntent` | `amazon` \| `flexible` (required at checkout) |
 | `currency` | `USD` |
 | `status` | `pending` \| `paid` \| `refunded` |
 | `clerkUserId` | ✓ Contributor (required) |
@@ -253,6 +339,7 @@ Public or join-code **browsing** may stay unauthenticated per school policy; **c
 | `email` | Receipt / chargeback (from Clerk) |
 | `stripePaymentIntentId` | |
 | `showNameToRecipient` | Parent choice; default hidden |
+| `cardMessage` | Optional; group card (later) |
 
 ### Contributor (parent / donor record)
 
@@ -357,6 +444,8 @@ Same parent, two schools (e.g. move or divorced households): two allowance rows,
 4. **FT Admin:** separate admin app URL vs hidden routes in main app.
 5. **Non-school pools:** `schoolId` / `gradeId` optional on gift pools; occasion templates and share links.
 6. **Consumer branding:** how much school/PTA language vs generic “group gift” in checkout and post-school flows.
+7. **Flexible fulfillment default:** choice card vs prepaid Visa vs coordinator manual — which v1 supports.
+8. **Group card on pledge:** ship with pools or fast-follow.
 
 ## Repo
 
