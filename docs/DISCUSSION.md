@@ -1,6 +1,6 @@
 # Favorite Things — discussion record
 
-Product and architecture decisions from planning (no implementation committed yet).
+Product and architecture decisions from planning. Implementation status lives on `main` in this repo.
 
 ## Problem
 
