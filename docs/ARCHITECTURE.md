@@ -114,6 +114,48 @@ Stripe Connect, pools, Render webhooks if needed.
 
 ---
 
+## Mobile (Apple + Android) — later, without rewriting the product
+
+**Now:** The Next.js app is **mobile-first web** (coordinator checklist in the hallway, parents on phones). That is the right v1; no App Store yet.
+
+**Later:** Native store apps should **reuse the same backend** (Mongo + Vercel API + Clerk + Stripe), not a second database or auth system.
+
+### Recommended path: **Expo (React Native)** + shared API
+
+| Piece | Web (now) | iOS / Android (later) |
+|-------|-----------|------------------------|
+| UI | Next.js pages | **Expo** app (`apps/mobile` in monorepo) |
+| Auth | `@clerk/nextjs` | **`@clerk/clerk-expo`** (same Clerk application) |
+| Data | Server Components + Route Handlers | **`fetch` to HTTPS API** on your domain |
+| Payments | Stripe Checkout (web) | **Stripe Payment Sheet** + same Connect accounts |
+| Push (optional) | — | Expo notifications for “treat tomorrow”, pool reminders |
+
+**Why Expo over “wrap the website” (Capacitor):** Clerks, Stripe, and hallway offline-ish flows are smoother with native SDKs; still one TypeScript ecosystem.
+
+**Architectural rule starting now:** Put business logic behind **stable JSON APIs** (`/api/...`) that mobile can call. Avoid “only Server Actions, no REST” for features mobile will need (grade board, favorites save, pool pledge, deliver toggle).
+
+### Not recommended
+
+- **Two separate backends** (Firebase + Mongo).
+- **Flutter rewrite** (throws away Next.js investment).
+- **Capacitor-only** as the long-term plan (OK as a shortcut, weak for Stripe Connect + deep links).
+
+### Store / ops (when you ship native)
+
+- Apple Developer + Google Play accounts.
+- Clerk: add iOS/Android **redirect URLs** and bundle IDs in the Favorite Things application.
+- Deep links: `favoritethings://` or universal links to a grade pool.
+
+### Phasing
+
+1. **Web on Vercel** — prove product (current).
+2. **API hardening** — document endpoints mobile will use.
+3. **Expo MVP** — teacher favorites edit + coordinator checklist (read/write via API).
+4. **Expo + Stripe** — pooled pledge when web payments work.
+5. **App Store / Play** — after TestFlight / internal testing with one pilot school.
+
+---
+
 ## Local development
 
 ```bash

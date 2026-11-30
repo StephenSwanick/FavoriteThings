@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Favorite Things
 
-## Getting Started
+Multi-school app for teacher **favorite things**, **treat delivery**, and (later) **pooled gifts** with Stripe Connect.
 
-First, run the development server:
+**Stack:** Next.js on Vercel · MongoDB Atlas · Clerk · Mongoose
+
+**Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+
+**Codebase:** https://cursor.com/codebase/sswanick/FavoriteThings (private)
+
+## Your next steps (after creating the repo)
+
+### 1. MongoDB Atlas
+
+1. Create a free cluster and database user.
+2. Network access: allow your IP (or `0.0.0.0/0` for Vercel).
+3. Copy the connection string into `MONGODB_URI` (database name `favorite-things`).
+
+### 2. Clerk
+
+1. In your existing [Clerk dashboard](https://dashboard.clerk.com), create application **Favorite Things**.
+2. Copy **Publishable** and **Secret** keys into `.env`.
+3. Enable **Email** and/or **Google** for teacher sign-in.
+
+### 3. Local run
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env
+# fill MONGODB_URI, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY
+
+npm install
+npm run seed
+npm run dev -- -p 3847
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Home: http://localhost:3847  
+- Demo grade: http://localhost:3847/oakwood/third-grade  
+- Health: http://localhost:3847/api/health  
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 4. Vercel
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Import **sswanick/FavoriteThings** from Origin/GitHub.
+2. Add the same env vars as `.env`.
+3. Deploy; hit `/api/health` on the preview URL.
 
-## Learn More
+### 5. After deploy
 
-To learn more about Next.js, take a look at the following resources:
+- Point Clerk **allowed origins** at your `*.vercel.app` URL (and custom domain later).
+- Coordinator dashboard + linking teachers to Clerk users (Milestone 1b).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Mobile (iOS / Android) — later
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Ship **responsive web first**. Native apps will likely be **Expo (React Native)** using the same Clerk app, Mongo data, and `/api/*` routes—see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#mobile-apple--android--later-without-rewriting-the-product).
 
-## Deploy on Vercel
+## Scripts
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Command | Purpose |
+|---------|---------|
+| `npm run dev` | Dev server |
+| `npm run seed` | Demo school `oakwood` / `third-grade` |
+| `npm run build` | Production build (needs Clerk + Mongo env on Vercel) |
