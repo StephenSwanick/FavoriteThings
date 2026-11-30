@@ -220,6 +220,61 @@ Five role families. A single Clerk user can hold **one primary role per school**
 
 Public or join-code **browsing** may stay unauthenticated per school policy; **claim / pledge / organize** require sign-in.
 
+### Auth & roles (implemented direction, 2026-11-30)
+
+| Piece | Where | Notes |
+|-------|--------|--------|
+| **Mongo database** | `dev` or `prod` on one cluster | Chosen from Clerk key: `pk_test_` → `dev`, `pk_live_` → `prod` (`getDataDbName()`). URI should **not** pin a legacy DB name in the path. |
+| **Role catalog** | `admin` collection, document `_id: "roles"` | Master list: keys, labels, order, `scope` (`platform` \| `school`), `ftCanAssign`. Seeded on first use. |
+| **FT Admin** | `FT_ADMIN_EMAIL` env (+ optional `users.platformRoles.ft_admin` mirror on sync) | API auth uses env, not client. FT Admin tab; create/delete schools; assign first School Admin per school. |
+| **School-scoped roles** | `users.schoolAccess[]` | One element per school: `schoolId`, boolean `roles` map (`school_admin`, `coordinator`, `parent`, `recipient`), `status`, audit fields. **School context on assign:** FT Admin picks school; future School Admin assigns using **their** school only (no school picker). |
+| **Signup** | Empty `schoolAccess` | No roles at account creation until invite/assign. |
+
+Clerk Organizations per school remain **optional later**; Mongo `schoolAccess` is the source of truth for v1.
+
+---
+
+## School Admin workspace (v1 design)
+
+**Who:** PTA president, principal designee — owns **school configuration and master data**, not day-to-day treat runs (coordinator).
+
+### Core responsibilities (agreed)
+
+| # | Area | What School Admin does | Data / UI (conceptual) |
+|---|------|------------------------|-------------------------|
+| 1 | **Staff roster** | Create/manage **recipients** (not only “teachers”: classroom teachers, paras, bus, office, etc.). Assign **grade(s)** or **school-wide**. Invite to **claim** profile (Clerk + edit own favorites later). | `recipients` + `gradeIds` / `schoolWide` |
+| 2 | **Favorites template** | Define **what** each recipient is asked to fill out: which fields, required vs optional, labels/help. Platform ships defaults; school toggles and light customization. **Recipients edit values**, not the schema. | Per-school template doc (v1: one school-wide template; v2: optional per `recipientType`) |
+| 3 | **Coordinators** | Invite users, set `coordinator: true` on `schoolAccess` for **this school**, attach **`gradeIds`**. | Same pattern as FT Admin → School Admin assign |
+| 4 | **Grades / teams** | Create/rename grades (K team, 3rd grade, etc.) before coordinators and rosters fully make sense. | `grades` collection |
+| 5 | **School settings (light)** | Timezone (on school record), **join code policy** for parents (`open` \| `codeForParents` \| `inviteOnly`), branding later (`logoUrl`, `primaryColor`). | `schools` |
+| 6 | **Parent access policy** | School-wide rules: code required vs open browse, email before pay (when Stripe exists). Coordinators run events inside these rules. | `joinCodePolicy` + flags |
+| 7 | **Roster hygiene** | Bulk import (CSV later), deactivate leavers, dedupe — **master data**; not coordinator checklist work. | Admin tools |
+
+### Explicitly *not* School Admin (coordinator owns)
+
+- Treat slots, delivery checklist, claim flow for parents  
+- Gift pool create/close for a season  
+- Per-grade parent email blasts  
+- Stripe Connect onboarding (coordinator-first; school optional later)
+
+### Dashboard tabs (target)
+
+1. School settings  
+2. Grades  
+3. Staff (recipients)  
+4. Favorites template  
+5. Coordinators  
+
+**FT Admin** still creates the **school** and assigns the **first** School Admin. Additional school admins (co-presidents) via same-school `school_admin: true` — likely School Admin or FT Admin in v1.
+
+### Build order (when implementing)
+
+Recommended sequence: **grades** → **staff roster** → **favorites template** (or hard-code platform fields first, template UI second) → **coordinators**. Coordinators need grades; staff need grades + template before favorites season.
+
+### Open design choice
+
+**One school-wide favorites template vs per `recipientType`** (e.g. bus: show route, hide room). v1: single template with fields optionally hidden by type; v2: type-specific templates.
+
 ---
 
 ## Data to collect
@@ -245,15 +300,18 @@ Public or join-code **browsing** may stay unauthenticated per school policy; **c
 | `status` | ✓ | `active` \| `disabled` |
 | Clerk `organizationId` | ✓ | When using orgs |
 
-### School membership (School Admin / Coordinator links)
+### School membership (implemented: `users.schoolAccess`)
 
 | Field | Notes |
 |-------|--------|
-| `schoolId` | |
-| `clerkUserId` | |
-| `role` | `school_admin` \| `coordinator` |
-| `invitedBy` | Audit |
-| `gradeIds[]` | Coordinators only: which grades they own |
+| `schoolId` | One array entry per school for that user |
+| `roles` | Booleans: `school_admin`, `coordinator`, `parent`, `recipient` (keys align with `admin.roles` catalog) |
+| `status` | `active` \| `revoked` |
+| `assignedBy` | Clerk user id of inviter |
+| `assignedAt` | |
+| `gradeIds[]` | Coordinators: which grades they own |
+
+Legacy / alternate: flat `schoolId` + `clerkUserId` + single `role` row in a separate `memberships` collection — deferred unless query scale requires it.
 
 ### Grade (team)
 
@@ -447,6 +505,15 @@ Same parent, two schools (e.g. move or divorced households): two allowance rows,
 7. **Flexible fulfillment default:** choice card vs prepaid Visa vs coordinator manual — which v1 supports.
 8. **Group card on pledge:** ship with pools or fast-follow.
 
+## Implementation status (snapshot)
+
+| Area | Status |
+|------|--------|
+| FT Admin: schools CRUD, assign School Admin | Shipped on `main` (local tested) |
+| `admin.roles` catalog, `users.schoolAccess` | Shipped |
+| School Admin dashboard tools (grades, staff, template, coordinators) | **Design only** — see [School Admin workspace](#school-admin-workspace-v1-design) |
+| Clerk post-sign-in → `/dashboard` | Env + pages updated; verify on localhost |
+
 ## Repo
 
-Discussion and decisions only until explicit build order.
+Product record in this file; handoff and session notes in `docs/LOG.md`.

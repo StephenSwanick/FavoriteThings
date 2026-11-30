@@ -67,10 +67,10 @@
 |----------|:----------:|--------|
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | ✓ | Development (`pk_test_`) for current ship path |
 | `CLERK_SECRET_KEY` | ✓ | Development (`sk_test_`) |
-| `MONGODB_URI` | **next** | Required for `/dashboard` (`connectDb()` throws if missing) |
-| `FT_ADMIN_EMAIL` | **next** | Must match first sign-up email for `ft_admin` bootstrap in `user-sync.ts` |
+| `MONGODB_URI` | **next** (local ✓) | Cluster URI; app selects `dev` \| `prod` DB name |
+| `FT_ADMIN_EMAIL` | **next** (local ✓) | Email match → FT Admin tab |
 
-Optional later: `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `NEXT_PUBLIC_CLERK_SIGN_UP_URL` = `/sign-in`, `/sign-up` to keep auth on the Vercel hostname.
+Clerk redirect URLs on local (2026-11-30): `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `SIGN_UP_URL` = `/sign-in`, `/sign-up`; fallbacks → `/dashboard` (restart dev after `.env.local` change).
 
 ### Local
 
@@ -78,11 +78,37 @@ Optional later: `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `NEXT_PUBLIC_CLERK_SIGN_UP_URL
 
 ---
 
+## Session 3 — Roles, Mongo tenancy, School Admin design (2026-11-30, local)
+
+### Done
+
+- [x] Mongo **Favorite1** cluster; app uses **`dev`** DB with `pk_test_` (not legacy `favorite-things` DB in Compass).
+- [x] **`admin.roles`** catalog document; **`users.schoolAccess[]`** for school-scoped role flags.
+- [x] **FT Admin** dashboard: collapsible create school, assign School Admin, list schools (`FT_ADMIN_EMAIL`).
+- [x] **School Admin** tab when `school_admin: true` on user for a school (verified in Compass).
+- [x] Mongoose **model re-register in dev** so `schoolAccess` persists (was silently dropped on old cached schema).
+- [x] **School Admin v1 scope** documented in `DISCUSSION.md` (staff, favorites template, coordinators, grades, settings).
+- [x] Clerk **fallback redirect → `/dashboard`** (env + sign-in/up pages); signed-in users skip `/` and auth pages.
+
+### Verify / minor
+
+- [ ] User to confirm sign-in loop fixed after dev restart (was landing on `/` before manual `/dashboard`).
+- [ ] Trim `MONGODB_URI` path to cluster-only on Vercel + `.env.local` (optional hygiene).
+
+### Next build (explicit ask)
+
+1. **Grades** CRUD (School Admin)  
+2. **Recipients** (staff roster) + claim invite  
+3. **Favorites template** per school (or hard-coded fields first)  
+4. **Coordinator** assign (School Admin, school implicit)  
+5. Vercel Production env: `MONGODB_URI`, `FT_ADMIN_EMAIL`, Clerk redirect vars
+
+---
+
 ## Not done yet
 
-- [ ] **Mongo:** Atlas cluster + `MONGODB_URI` (and `FT_ADMIN_EMAIL`) on Vercel **Production**; confirm `/dashboard` loads; optional `npm run seed`
-- [ ] **Local dev:** `.env.local` when building on Windows; `npm install` / `npm run dev` (3847)
-- [ ] **Build:** initial product **skeleton** (next phase after Mongo)
+- [ ] **Vercel Production:** `MONGODB_URI`, `FT_ADMIN_EMAIL`, Clerk redirect env vars; smoke `/dashboard`
+- [ ] School Admin **features** (grades, roster, template, coordinators) — design in `DISCUSSION.md` only
 - [ ] Stripe Connect, parent board, public grade board
 - [ ] Clerk Production + custom domain (when user wants off `accounts.dev` / `pk_test` on prod URL)
 - [ ] Open product decisions in `DISCUSSION.md` (Connect per coordinator vs school, etc.)
@@ -123,13 +149,13 @@ Work only in this local folder. Do not mention other git hosts.
 
 I am on Windows at C:\Users\steph\Projects\FavoriteThings.
 
-Progress: Vercel live at favorite-things-mu.vercel.app; Clerk login works (Development keys on Vercel Production env).
+Progress: Local dev on :3847; Mongo dev DB; FT Admin + School Admin assignment working; School Admin scope in DISCUSSION.md.
 
 Next (in order):
-1) Mongo — Atlas + MONGODB_URI + FT_ADMIN_EMAIL on Vercel; verify /dashboard; optional seed.
-2) Initial product skeleton (explicit ask before large code changes).
+1) Vercel env for Mongo + FT_ADMIN_EMAIL + Clerk redirects; smoke prod /dashboard.
+2) School Admin build: grades → recipients → favorites template → coordinators (explicit ask per slice).
 
-Rules: No code unless I explicitly ask for implementation. Prefer step-by-step for Clerk, Vercel, Atlas.
+Rules: No large code unless explicitly requested. GitHub = source of truth.
 ```
 
 ### 4. Files to read first in the repo
@@ -150,4 +176,4 @@ Rules: No code unless I explicitly ask for implementation. Prefer step-by-step f
 
 ---
 
-*Updated 2026-11-30 — session 2 (Vercel + Clerk) appended.*
+*Updated 2026-11-30 — session 3 (roles, Mongo dev, School Admin design) appended.*

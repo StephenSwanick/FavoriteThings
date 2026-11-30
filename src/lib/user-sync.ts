@@ -1,5 +1,6 @@
 import type { User as ClerkUser } from "@clerk/backend";
 import { connectDb } from "@/lib/db";
+import { isFtAdminEmail } from "@/lib/ft-admin";
 import { User } from "@/models/User";
 
 export async function syncUserFromClerk(clerkUser: ClerkUser) {
@@ -17,6 +18,7 @@ export async function syncUserFromClerk(clerkUser: ClerkUser) {
 
   const normalizedEmail = email.toLowerCase().trim();
   const imageUrl = clerkUser.imageUrl ?? undefined;
+  const platformRoles = { ft_admin: isFtAdminEmail(normalizedEmail) };
 
   let user =
     (await User.findOne({ clerkUserId: clerkUser.id })) ??
@@ -28,6 +30,8 @@ export async function syncUserFromClerk(clerkUser: ClerkUser) {
       email: normalizedEmail,
       name: name || undefined,
       imageUrl,
+      platformRoles,
+      schoolAccess: [],
       lastSeenAt: new Date(),
     });
     return user;
@@ -37,6 +41,7 @@ export async function syncUserFromClerk(clerkUser: ClerkUser) {
   user.email = normalizedEmail;
   if (name) user.name = name;
   if (imageUrl) user.imageUrl = imageUrl;
+  user.platformRoles = platformRoles;
   user.lastSeenAt = new Date();
   await user.save();
   return user;

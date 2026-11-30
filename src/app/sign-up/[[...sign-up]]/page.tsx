@@ -1,10 +1,15 @@
 export const instant = false;
 
-import { Suspense } from "react";
+import { auth } from "@clerk/nextjs/server";
 import { SignUp } from "@clerk/nextjs";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { AppHeader } from "@/components/app-header";
 
-export default function SignUpPage() {
+export default async function SignUpPage() {
+  const { userId } = await auth();
+  if (userId) redirect("/dashboard");
+
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <AppHeader showAuth={false} />
@@ -14,7 +19,10 @@ export default function SignUpPage() {
             <p className="text-sm text-muted-foreground">Loading…</p>
           }
         >
-          <SignUp />
+          <SignUp
+            fallbackRedirectUrl="/dashboard"
+            signInFallbackRedirectUrl="/dashboard"
+          />
         </Suspense>
       </main>
     </div>

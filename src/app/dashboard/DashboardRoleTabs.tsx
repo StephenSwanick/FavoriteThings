@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 type SchoolRow = {
   id: string;
@@ -10,8 +11,26 @@ type SchoolRow = {
   status: string;
 };
 
+type UserRow = {
+  id: string;
+  email: string;
+  name: string;
+  accessSummary: string[];
+  schoolAccess: {
+    schoolId: string;
+    roles: Record<string, boolean>;
+    status: string;
+  }[];
+};
+
 const fieldClass =
   "w-full min-h-11 rounded-lg border border-border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+const tabActiveClass =
+  "shrink-0 rounded-full border border-accent bg-accent px-4 py-2 text-sm font-medium text-accent-foreground";
+
+const tabIdleClass =
+  "shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground";
 
 function slugify(value: string) {
   return value
@@ -33,6 +52,182 @@ function Message({ error, message }: { error?: string; message?: string }) {
   );
 }
 
+function CollapsibleSection({
+  title,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+
+  return (
+    <section className="rounded-lg border border-border bg-card shadow-sm">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between gap-3 p-4 text-left"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <span className="text-base font-semibold">{title}</span>
+        <span
+          className={`text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
+          aria-hidden
+        >
+          ▼
+        </span>
+      </button>
+      {open ? (
+        <div className="space-y-4 border-t border-border p-4">{children}</div>
+      ) : null}
+    </section>
+  );
+}
+
+function FtAdminAssignSchoolAdmin({
+  schools,
+  onAssigned,
+}: {
+  schools: SchoolRow[];
+  onAssigned: () => void;
+}) {
+  const [users, setUsers] = useState<UserRow[]>([]);
+  const [schoolId, setSchoolId] = useState("");
+  const [userId, setUserId] = useState("");
+  const [error, setError] = useState<string>();
+  const [message, setMessage] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const router = useRouter();
+
+  const loadUsers = useCallback(async () => {
+    const res = await fetch("/api/users");
+    if (!res.ok) {
+      const data = (await res.json()) as { error?: string };
+      setError(data.error ?? "Could not load users");
+      return;
+    }
+    const data = (await res.json()) as { users: UserRow[] };
+    setUsers(data.users);
+    setError(undefined);
+  }, []);
+
+  useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
+
+  useEffect(() => {
+    if (!schoolId && schools.length > 0) {
+      setSchoolId(schools[0].id);
+    }
+  }, [schools, schoolId]);
+
+  const selectedUser = useMemo(
+    () => users.find((u) => u.id === userId),
+    [users, userId],
+  );
+
+  async function onAssign(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedUser || !schoolId) return;
+    setPending(true);
+    setError(undefined);
+    setMessage(undefined);
+    const res = await fetch("/api/users/school-admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: selectedUser.email, schoolId }),
+    });
+    const data = (await res.json()) as {
+      error?: string;
+      database?: string;
+      school?: { name: string };
+    };
+    setPending(false);
+    if (!res.ok) {
+      setError(data.error ?? "Assign failed");
+      return;
+    }
+    const dbNote = data.database ? ` Saved to ${data.database}.users` : "";
+    const schoolNote = data.school?.name ? ` at ${data.school.name}.` : ".";
+    setMessage(
+      `School Admin assigned to ${selectedUser.email}${schoolNote}${dbNote}`,
+    );
+    await loadUsers();
+    onAssigned();
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={onAssign} className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        User must have signed in at least once. Role is stored on their account
+        for the selected school.
+      </p>
+      {schools.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Create a school first, then assign an admin.
+        </p>
+      ) : (
+        <>
+          <div className="space-y-2">
+            <label htmlFor="assign-school" className="text-sm font-medium">
+              School
+            </label>
+            <select
+              id="assign-school"
+              className={fieldClass}
+              value={schoolId}
+              onChange={(e) => setSchoolId(e.target.value)}
+              required
+            >
+              {schools.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="assign-user" className="text-sm font-medium">
+              User
+            </label>
+            <select
+              id="assign-user"
+              className={fieldClass}
+              value={userId}
+              onChange={(e) => setUserId(e.target.value)}
+              required
+            >
+              <option value="" disabled>
+                Select a user…
+              </option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.email}
+                  {u.name ? ` (${u.name})` : ""}
+                  {u.accessSummary.length > 0
+                    ? ` — ${u.accessSummary.join("; ")}`
+                    : " — no school roles"}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={pending || !userId || !schoolId}
+          >
+            {pending ? "Assigning…" : "Assign School Admin"}
+          </button>
+        </>
+      )}
+      <Message error={error} message={message} />
+    </form>
+  );
+}
+
 function FtAdminSchoolsPanel() {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -41,6 +236,7 @@ function FtAdminSchoolsPanel() {
   const [database, setDatabase] = useState<string>("");
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const loadSchools = useCallback(async () => {
     const res = await fetch("/api/schools");
@@ -60,7 +256,7 @@ function FtAdminSchoolsPanel() {
 
   useEffect(() => {
     void loadSchools();
-  }, [loadSchools]);
+  }, [loadSchools, refreshKey]);
 
   async function onCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -80,6 +276,7 @@ function FtAdminSchoolsPanel() {
     setName("");
     setSlug("");
     await loadSchools();
+    setRefreshKey((k) => k + 1);
   }
 
   async function onDelete(id: string, schoolName: string) {
@@ -94,21 +291,29 @@ function FtAdminSchoolsPanel() {
     }
     setMessage("School deleted");
     await loadSchools();
+    setRefreshKey((k) => k + 1);
   }
 
   return (
     <div className="space-y-6">
       {database ? (
         <p className="text-sm text-muted-foreground">
-          Mongo database: <span className="font-medium text-foreground">{database}</span>
-          .schools
+          Mongo database:{" "}
+          <span className="font-medium text-foreground">{database}</span>
+          {" "}
+          · collections <span className="font-medium">admin</span> (roles doc),{" "}
+          <span className="font-medium">schools</span>,{" "}
+          <span className="font-medium">users</span>
         </p>
       ) : null}
-      <form
-        onSubmit={onCreate}
-        className="space-y-4 rounded-lg border border-border bg-card p-4 shadow-sm"
-      >
-        <h2 className="text-base font-semibold">Create school</h2>
+      <CollapsibleSection title="Assign School Admin" defaultOpen>
+        <FtAdminAssignSchoolAdmin
+          schools={schools}
+          onAssigned={() => setRefreshKey((k) => k + 1)}
+        />
+      </CollapsibleSection>
+      <CollapsibleSection title="Create school">
+        <form onSubmit={onCreate} className="space-y-4">
         <div className="space-y-2">
           <label htmlFor="school-name" className="text-sm font-medium">
             Name
@@ -153,10 +358,10 @@ function FtAdminSchoolsPanel() {
           Add school
         </button>
         <Message error={error} message={message} />
-      </form>
-      <div className="space-y-2">
-        <h3 className="text-sm font-medium">Schools</h3>
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card text-sm">
+        </form>
+      </CollapsibleSection>
+      <CollapsibleSection title="Schools" defaultOpen>
+        <ul className="divide-y divide-border rounded-lg border border-border bg-muted/30 text-sm">
           {schools.length === 0 ? (
             <li className="p-4 text-muted-foreground">No schools yet</li>
           ) : (
@@ -182,22 +387,74 @@ function FtAdminSchoolsPanel() {
             ))
           )}
         </ul>
-      </div>
+      </CollapsibleSection>
     </div>
+  );
+}
+
+function SchoolAdminPanel({
+  schools,
+}: {
+  schools: { id: string; name: string; slug: string }[];
+}) {
+  return (
+    <CollapsibleSection title="Your schools" defaultOpen>
+      <p className="text-sm text-muted-foreground">
+        You can manage this school&apos;s roles and settings from here. More
+        tools will be added next.
+      </p>
+      <ul className="space-y-2 text-sm">
+        {schools.map((s) => (
+          <li key={s.id} className="font-medium">
+            {s.name}{" "}
+            <span className="font-normal text-muted-foreground">({s.slug})</span>
+          </li>
+        ))}
+      </ul>
+    </CollapsibleSection>
   );
 }
 
 export type DashboardRoleTabsProps = {
   isFtAdmin: boolean;
+  isSchoolAdmin: boolean;
+  schoolAdminSchools: { id: string; name: string; slug: string }[];
+  hasWorkspaceAccess: boolean;
 };
 
-export function DashboardRoleTabs({ isFtAdmin }: DashboardRoleTabsProps) {
-  if (!isFtAdmin) {
+type WorkspaceTab = "ft_admin" | "school_admin";
+
+export function DashboardRoleTabs({
+  isFtAdmin,
+  isSchoolAdmin,
+  schoolAdminSchools,
+  hasWorkspaceAccess,
+}: DashboardRoleTabsProps) {
+  const tabs = useMemo(() => {
+    const list: { id: WorkspaceTab; label: string }[] = [];
+    if (isFtAdmin) list.push({ id: "ft_admin", label: "FT Admin" });
+    if (isSchoolAdmin) list.push({ id: "school_admin", label: "School Admin" });
+    return list;
+  }, [isFtAdmin, isSchoolAdmin]);
+
+  const [active, setActive] = useState<WorkspaceTab>(
+    tabs[0]?.id ?? "ft_admin",
+  );
+
+  useEffect(() => {
+    if (tabs.length > 0 && !tabs.some((t) => t.id === active)) {
+      setActive(tabs[0].id);
+    }
+  }, [tabs, active]);
+
+  if (tabs.length === 0) {
     return (
       <div className="rounded-lg border border-border bg-card p-6 text-center shadow-sm">
         <p className="text-base font-medium">No workspace yet</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          Role tabs and school tools appear when access is assigned.
+          {hasWorkspaceAccess
+            ? "Refresh the page after a role change if a tab is missing."
+            : "FT Admin requires your email to match FT_ADMIN_EMAIL in .env.local. School roles are stored on users.schoolAccess after Assign School Admin."}
         </p>
       </div>
     );
@@ -205,12 +462,25 @@ export function DashboardRoleTabs({ isFtAdmin }: DashboardRoleTabsProps) {
 
   return (
     <div className="space-y-4">
-      <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" aria-label="Role tabs">
-        <span className="shrink-0 rounded-full border border-accent bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
-          FT Admin
-        </span>
+      <nav
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
+        aria-label="Role tabs"
+      >
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={tab.id === active ? tabActiveClass : tabIdleClass}
+            onClick={() => setActive(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
       </nav>
-      <FtAdminSchoolsPanel />
+      {active === "ft_admin" && isFtAdmin ? <FtAdminSchoolsPanel /> : null}
+      {active === "school_admin" && isSchoolAdmin ? (
+        <SchoolAdminPanel schools={schoolAdminSchools} />
+      ) : null}
     </div>
   );
 }

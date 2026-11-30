@@ -1,4 +1,5 @@
-import { Schema, model, models } from "mongoose";
+import { Schema } from "mongoose";
+import { registerModel } from "@/lib/register-model";
 
 export interface ISchool {
   name: string;
@@ -17,4 +18,4 @@ const schoolSchema = new Schema<ISchool>(
   { timestamps: true },
 );
 
-export const School = models.School ?? model<ISchool>("School", schoolSchema);
+export const School = registerModel<ISchool>("School", schoolSchema);
