@@ -1,9 +1,29 @@
 # Favorite Things
 
-Planning repo for a multi-school teacher favorites, treat delivery, and pooled gift tool.
+Next.js app for collecting staff and teacher favorite treats, gifts, and notes for school communities. Authentication uses [Clerk](https://clerk.com); data is stored in MongoDB via Mongoose.
 
-**Status:** Discussion only — no application code yet.
+## Getting started (3 steps)
 
-Decisions and context: **[docs/DISCUSSION.md](docs/DISCUSSION.md)**
+1. **Configure environment** — Copy `.env.example` to `.env.local` and set `MONGODB_URI`, Clerk keys (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`), and `FT_ADMIN_EMAIL` (the first sign-in with this email receives all app roles).
 
-**Codebase:** https://cursor.com/codebase/sswanick/FavoriteThings (private)
+2. **Seed demo data** — With MongoDB running, load the sample school and grade:
+
+   ```bash
+   npm run seed
+   ```
+
+3. **Run the app** — Start the development server on port 3847:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open [http://localhost:3847](http://localhost:3847), sign in, and visit the dashboard.
+
+## Scripts
+
+| Command        | Description                          |
+| -------------- | ------------------------------------ |
+| `npm run dev`  | Next.js dev server on port **3847**  |
+| `npm run seed` | Create Oakwood school + third grade  |
+| `npm run build`| Production build                     |
