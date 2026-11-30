@@ -12,23 +12,41 @@ Product and architecture decisions from planning. Implementation status lives on
 
 **Favorite Things** (working title).
 
+## Vision
+
+Build a **permanent network for gift-giving**, not a school-only app.
+
+**Positioning:** **Group gift with a face** — favorites profiles, pooled pledges, one fulfillment moment at close. Tasteful group gifting, less awkward than Venmo cash for “we got you something.”
+
+**Schools are go-to-market (distribution):** room parents and appreciation weeks onboard **parents, teachers, and coordinators in bulk** with a workflow they already run on spreadsheets. **Free management tools** (favorites, treat checklists, grade boards, pool setup) drive adoption and habit. **Revenue when money moves through us** — application fee on Connect pledges — not SaaS subscriptions on the free tier.
+
+**Expansion:** Start with teachers and school staff; same engine for **any recipient** (coach, colleague, neighbor) with school fields as optional context, not core product logic. Recipient types already include bus, aide, office, `other`.
+
+**Gift-card fulfillment (later):** At pool close, one eGift via manual buy or an aggregator API (e.g. Reloadly, Tremendous, Giftronaut). Direct Amazon Incentives / Target B2B APIs are possible at higher volume; wholesale spread is thin at PTA scale — do not rely on it.
+
+**Float (collect, invest, pay later):** **Tabled.** Would require platform custody and money-transmitter posture; conflicts with **instant pledge → coordinator Connect account** below. Revisit only as a deliberate payments-company fork.
+
 ## Scope
 
-Multi-school platform, not one grade only. First tenant can be one real school; data model must isolate **per school**.
+Multi-school platform, not one grade only. First tenant can be one real school; data model must isolate **per school**; design pools and recipient profiles so **schoolId / gradeId can become optional** for non-school gifting later.
 
 ### Core jobs
 
-1. **Teacher favorites** — coffee, treats, stores, allergies, wishlist (products), gift email; **teachers register** and own their profile.
+1. **Recipient favorites** — coffee, treats, stores, allergies, wishlist (products), gift email; **recipients register** and own their profile (teachers first).
 2. **Treat delivery** — coordinator checklist: who brings what, delivered in the hallway (phone-first).
-3. **Pooled class gifts** (later) — one goal per teacher (e.g. $150); instant card pledges; **one** gift to teacher at close (not six separate cards).
+3. **Pooled gifts** (later) — one goal per recipient (e.g. $150); pledges; **one** gift at close (not six separate cards).
 
-### Parents
+### Auth and accounts
 
-- **Light auth:** grade join code; verified email before paying when Stripe exists; full parent accounts optional later.
+- **Everyone has a Clerk account** for anything that matters: claim treat, pledge, organize pool, edit favorites. One identity across grades, schools, and later off-campus pools.
+- **Low-friction sign-in:** OAuth (Google/Apple), magic link — not form-heavy “create an account.”
+- **Browsing** may stay public or join-code gated per school policy; **pledge / claim / edit** require sign-in (retire guest checkout and optional parent accounts).
+- **Grade access:** join codes and email invites still create **allowances**; authorization uses `clerkUserId` + allowances, not anonymous email at checkout.
 
 ### Growth
 
 - Unlisted schools (link-only); self-serve vs invite for school #2 **deferred**.
+- **Network effects:** same parent who pledged in 4th grade can run a birthday pool off-campus; coordinator invites → permanent users, not one-off guests.
 
 ## Stack (agreed direction)
 
@@ -45,17 +63,18 @@ No Prisma/SQLite. No nonprofit Stripe path for pricing.
 
 ## Monetization
 
-- Primary: **application fee** on each Connect pledge (e.g. 3% with min/cap); scale via many schools.
+- **Free:** Coordination and management (favorites, treats, boards, pool setup) to maximize users and network size.
+- **Primary revenue:** **application fee** on each Connect pledge (e.g. 3% with min/cap); scale via GMV across schools and general gifting.
 - **$5 pledges:** allowed in UX; economics poor (fixed ~$0.30 card fee); promote **$20+** and **pooled** amounts.
-- **not** affiliate on gift cards (Amazon 0%); optional **wishlist product** affiliate later.
-- Wholesale gift-card spread is thin on Amazon/Target; do not rely on it at PTA volume.
+- **Not** affiliate on gift cards (Amazon 0%); optional **wishlist product** affiliate later.
+- **Not now:** float on held balances — see **Vision**.
 
 ### Pool money flow
 
-- Instant pledge → **coordinator Connect account** (parents’ money not on platform balance).
+- Instant pledge → **coordinator Connect account** (contributors’ money not on platform balance).
 - Platform keeps **application fee** only.
-- At close: coordinator buys one card or API sends one eGift to teacher email on profile.
-- Parents need not register for browsing; Clerk/Stripe for coordinators and payers.
+- At close: coordinator buys one card or API sends one eGift to recipient `giftEmail` on profile.
+- Contributors and coordinators use **Clerk**; pledging requires a signed-in account.
 
 ## Clerk
 
@@ -71,7 +90,9 @@ No Prisma/SQLite. No nonprofit Stripe path for pricing.
 
 ## Competitive note
 
-Faculty Faves has right fields, wrong product (printouts, membership vault). Wedge: live grade board + coordinator checklist + modern UX; spreads by grade link.
+Faculty Faves has right fields, wrong product (printouts, membership vault). School wedge: live grade board + coordinator checklist + modern UX; spreads by grade link.
+
+Broader landscape: wishlist tools (EZWishlist, giftYou) avoid money; corporate reward APIs (Tremendous, Giftogram, etc.) are B2B, not parent UX. Differentiation is **pooled pay + presented gift** on a **persistent user network**, not one more signup sheet.
 
 ## Roles (full implementation)
 
@@ -113,10 +134,10 @@ Five role families. A single Clerk user can hold **one primary role per school**
 | FT Admin | Allowlist your `clerkUserId` in platform config **or** Clerk `publicMetadata.ftRole: "admin"` |
 | School Admin | **Clerk Organization** = school; org role `school_admin` |
 | Grade Coordinator | Org role `coordinator` + Mongo **grade assignments** |
-| Parent | Optional Clerk account; else guest + join code + email at checkout |
-| Recipient | Clerk account required to **edit** favorites; profile can exist before claim |
+| Parent (contributor) | **Clerk account required** to claim treats or pledge; allowances gate grade/school visibility |
+| Recipient | Clerk account required to **edit** favorites; profile can exist before recipient claims link |
 
-Parents browsing treats may stay **unauthenticated** until pay or until school requires join code.
+Public or join-code **browsing** may stay unauthenticated per school policy; **claim / pledge / organize** require sign-in.
 
 ---
 
@@ -199,8 +220,8 @@ Parents browsing treats may stay **unauthenticated** until pay or until school r
 | `gradeId` | |
 | `recipientId` | |
 | `weekOf` or `eventDate` | |
-| `parentDisplayName` | Who claimed (parent) |
-| `parentEmail` | Optional until payment |
+| `claimerClerkUserId` | Signed-in parent who claimed |
+| `claimerDisplayName` | From Clerk / user profile |
 | `description` | e.g. “2 dozen cookies, nut-free” |
 | `status` | `open` \| `claimed` \| `delivered` |
 | `deliveredAt` | Coordinator toggle |
@@ -227,21 +248,21 @@ Parents browsing treats may stay **unauthenticated** until pay or until school r
 | `amountCents` | |
 | `currency` | `USD` |
 | `status` | `pending` \| `paid` \| `refunded` |
-| `parentName` | Optional display |
-| `parentEmail` | Receipt / chargeback |
-| `clerkUserId` | If parent signed in |
+| `clerkUserId` | ✓ Contributor (required) |
+| `displayName` | Optional; default from Clerk |
+| `email` | Receipt / chargeback (from Clerk) |
 | `stripePaymentIntentId` | |
 | `showNameToRecipient` | Parent choice; default hidden |
 
-### Parent (minimal donor record)
+### Contributor (parent / donor record)
 
 | Field | Notes |
 |-------|--------|
-| `clerkUserId` | Optional |
-| `email` | Primary key for guests |
+| `clerkUserId` | ✓ Primary key |
+| `email` | From Clerk |
 | `displayName` | Optional |
 
-No child names or student IDs in v1 unless school explicitly opts in (privacy).
+No child names or student IDs in v1 unless school explicitly opts in (privacy). No long-term guest donors — merge legacy guest fields into Clerk-backed users at implementation time.
 
 ---
 
@@ -334,6 +355,8 @@ Same parent, two schools (e.g. move or divorced households): two allowance rows,
 2. **Bus drivers / school-wide recipients:** one pool per person vs “staff appreciation” multi-recipient event.
 3. **School Admin vs Grade Coordinator:** can the same person hold both (yes, likely).
 4. **FT Admin:** separate admin app URL vs hidden routes in main app.
+5. **Non-school pools:** `schoolId` / `gradeId` optional on gift pools; occasion templates and share links.
+6. **Consumer branding:** how much school/PTA language vs generic “group gift” in checkout and post-school flows.
 
 ## Repo
 
