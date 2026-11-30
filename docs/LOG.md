@@ -43,13 +43,48 @@
 
 ---
 
+## Session 2 — Vercel + Clerk (2026-11-30, local)
+
+### Done
+
+- [x] Clone `main` into `C:\Users\steph\Projects\FavoriteThings` (GitHub = source of truth).
+- [x] Vercel project **favorite-things** from GitHub; production URL **`https://favorite-things-mu.vercel.app`** (Vercel-assigned `*-mu` suffix; no custom domain).
+- [x] Clerk app **Favorite Things**; Vercel ↔ Clerk integration connected.
+- [x] Sign-in / sign-up working on deployed site (user accounts created).
+
+### Clerk + domain (decisions for later agents)
+
+| Topic | What we learned |
+|--------|------------------|
+| **Clerk Production + `*.vercel.app`** | Production instance expects a **domain you own** (`accounts.yourdomain` + DNS). `favorite-things-mu.vercel.app` alone caused **`accounts.favorite-things-mu.vercel.app`** → connection errors. |
+| **Ship on Vercel URL, $0** | Use Clerk **Development** API keys (`pk_test_` / `sk_test_`) on Vercel **Production** deployment env — not the same as “only test locally.” Hosted sign-up may use `*.accounts.dev` (e.g. `sharing-koi-….accounts.dev`) until Paths/env point auth at `/sign-in` and `/sign-up` on the app. |
+| **Clerk Production later** | Custom domain on Vercel + Clerk Production DNS + `pk_live_` / `sk_live_` when ready to pay for / configure a real domain. |
+| **Vercel env scopes** | Keys attached only to **Development** env do **not** apply to `*.vercel.app` traffic — must include **Production** (and Preview if needed). |
+
+### Vercel env vars (target state)
+
+| Variable | Production | Notes |
+|----------|:----------:|--------|
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | ✓ | Development (`pk_test_`) for current ship path |
+| `CLERK_SECRET_KEY` | ✓ | Development (`sk_test_`) |
+| `MONGODB_URI` | **next** | Required for `/dashboard` (`connectDb()` throws if missing) |
+| `FT_ADMIN_EMAIL` | **next** | Must match first sign-up email for `ft_admin` bootstrap in `user-sync.ts` |
+
+Optional later: `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `NEXT_PUBLIC_CLERK_SIGN_UP_URL` = `/sign-in`, `/sign-up` to keep auth on the Vercel hostname.
+
+### Local
+
+- `.env.local` optional until `npm run dev` on port **3847**; Vercel does not sync to the laptop automatically (`vercel env pull` if using CLI).
+
+---
+
 ## Not done yet
 
-- [ ] User: clone/pull repo into `C:\Users\steph\Projects\FavoriteThings`
-- [ ] User: `.env.local` from `.env.example` (Clerk keys, `MONGODB_URI`, `FT_ADMIN_EMAIL`)
-- [ ] User: optional `npm run seed`, `npm run dev` (port **3847**)
-- [ ] Vercel import from GitHub
-- [ ] Stripe Connect, parent board, public grade board, production Clerk keys
+- [ ] **Mongo:** Atlas cluster + `MONGODB_URI` (and `FT_ADMIN_EMAIL`) on Vercel **Production**; confirm `/dashboard` loads; optional `npm run seed`
+- [ ] **Local dev:** `.env.local` when building on Windows; `npm install` / `npm run dev` (3847)
+- [ ] **Build:** initial product **skeleton** (next phase after Mongo)
+- [ ] Stripe Connect, parent board, public grade board
+- [ ] Clerk Production + custom domain (when user wants off `accounts.dev` / `pk_test` on prod URL)
 - [ ] Open product decisions in `DISCUSSION.md` (Connect per coordinator vs school, etc.)
 
 ---
@@ -88,12 +123,13 @@ Work only in this local folder. Do not mention other git hosts.
 
 I am on Windows at C:\Users\steph\Projects\FavoriteThings.
 
-Next goals (ask me which one):
-A) Help me finish .env.local (Clerk + Mongo + FT_ADMIN_EMAIL) and run npm run dev on port 3847.
-B) Docs-only: refine DISCUSSION.md, no new code unless I ask.
-C) Product slice for my wife’s grade (define smallest v1).
+Progress: Vercel live at favorite-things-mu.vercel.app; Clerk login works (Development keys on Vercel Production env).
 
-Rules: No code unless I explicitly ask for implementation. Prefer step-by-step instructions when I’m configuring external services (Clerk, Vercel, Atlas).
+Next (in order):
+1) Mongo — Atlas + MONGODB_URI + FT_ADMIN_EMAIL on Vercel; verify /dashboard; optional seed.
+2) Initial product skeleton (explicit ask before large code changes).
+
+Rules: No code unless I explicitly ask for implementation. Prefer step-by-step for Clerk, Vercel, Atlas.
 ```
 
 ### 4. Files to read first in the repo
@@ -114,4 +150,4 @@ Rules: No code unless I explicitly ask for implementation. Prefer step-by-step i
 
 ---
 
-*End of log entry 2026-11-30.*
+*Updated 2026-11-30 — session 2 (Vercel + Clerk) appended.*
