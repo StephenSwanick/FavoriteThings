@@ -99,16 +99,33 @@ Clerk redirect URLs on local (2026-11-30): `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `SI
 
 1. **Grades** CRUD (School Admin)  
 2. **Recipients** (staff roster) + claim invite  
-3. **Favorites template** per school (or hard-coded fields first)  
-4. **Coordinator** assign (School Admin, school implicit)  
-5. Vercel Production env: `MONGODB_URI`, `FT_ADMIN_EMAIL`, Clerk redirect vars
+3. **Coordinator** assign (School Admin, school implicit)  
+4. **Recipient** favorites form (render merged template)  
+5. `git push origin main` + Vercel env: `MONGODB_URI`, `FT_ADMIN_EMAIL`, Clerk redirect vars
+
+---
+
+## Session 4 — Favorites templates (2026-11-30, local)
+
+### Done
+
+- [x] **Platform catalog:** `admin` doc `_id: "favoriteFields"`; FT Admin UI to add/deprecate fields.
+- [x] **Field types** including `single_select_with_other` (Other → free text).
+- [x] **School template:** `schools.favoritesTemplate` — enable platform fields, overrides, school `custom.*` fields (e.g. Cannon `custom.season`).
+- [x] APIs: `/api/admin/favorite-fields`, `/api/school/favorites-template`.
+- [x] Fixes: parse `select.options` on save; `markModified` + `school.save()` for reliable Mongo writes; Remove custom field saves immediately.
+
+### Next session
+
+- [ ] Push prior + this commit to GitHub / Vercel if not already done  
+- [ ] Grades → recipients → coordinator assign → recipient form
 
 ---
 
 ## Not done yet
 
 - [ ] **Vercel Production:** `MONGODB_URI`, `FT_ADMIN_EMAIL`, Clerk redirect env vars; smoke `/dashboard`
-- [ ] School Admin **features** (grades, roster, template, coordinators) — design in `DISCUSSION.md` only
+- [ ] School Admin **grades, roster, coordinators** — still to build
 - [ ] Stripe Connect, parent board, public grade board
 - [ ] Clerk Production + custom domain (when user wants off `accounts.dev` / `pk_test` on prod URL)
 - [ ] Open product decisions in `DISCUSSION.md` (Connect per coordinator vs school, etc.)
@@ -149,11 +166,11 @@ Work only in this local folder. Do not mention other git hosts.
 
 I am on Windows at C:\Users\steph\Projects\FavoriteThings.
 
-Progress: Local dev on :3847; Mongo dev DB; FT Admin + School Admin assignment working; School Admin scope in DISCUSSION.md.
+Progress: Favorites platform catalog + school templates work in `dev`; Cannon School verified in Compass.
 
 Next (in order):
-1) Vercel env for Mongo + FT_ADMIN_EMAIL + Clerk redirects; smoke prod /dashboard.
-2) School Admin build: grades → recipients → favorites template → coordinators (explicit ask per slice).
+1) Push `main` to GitHub; Vercel env + smoke prod /dashboard.
+2) Grades → recipients → coordinators → recipient favorites form.
 
 Rules: No large code unless explicitly requested. GitHub = source of truth.
 ```
@@ -176,4 +193,4 @@ Rules: No large code unless explicitly requested. GitHub = source of truth.
 
 ---
 
-*Updated 2026-11-30 — session 3 (roles, Mongo dev, School Admin design) appended.*
+*Updated 2026-11-30 — session 4 (favorites templates) appended.*

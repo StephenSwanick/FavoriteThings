@@ -1,12 +1,66 @@
 import { Schema } from "mongoose";
 import { registerModel } from "@/lib/register-model";
+import type {
+  ISchoolCustomFavoriteField,
+  ISchoolFavoritesTemplate,
+  ISchoolFieldOverride,
+} from "@/lib/favorite-field-types";
 
 export interface ISchool {
   name: string;
   slug: string;
   timezone: string;
   status: "active" | "disabled";
+  favoritesTemplate?: ISchoolFavoritesTemplate;
 }
+
+const selectConfigSchema = new Schema(
+  {
+    options: { type: [String], default: [] },
+    otherOptionKey: { type: String, default: "other" },
+  },
+  { _id: false },
+);
+
+const schoolFieldOverrideSchema = new Schema<ISchoolFieldOverride>(
+  {
+    label: String,
+    required: Boolean,
+    helpText: String,
+  },
+  { _id: false },
+);
+
+const schoolCustomFieldSchema = new Schema<ISchoolCustomFavoriteField>(
+  {
+    key: { type: String, required: true },
+    label: { type: String, required: true },
+    fieldType: {
+      type: String,
+      enum: [
+        "short_text",
+        "long_text",
+        "url",
+        "single_select",
+        "single_select_with_other",
+      ],
+      required: true,
+    },
+    required: { type: Boolean, default: false },
+    helpText: String,
+    select: selectConfigSchema,
+  },
+  { _id: false },
+);
+
+const favoritesTemplateSchema = new Schema<ISchoolFavoritesTemplate>(
+  {
+    enabledPlatformFieldKeys: { type: [String], default: [] },
+    overrides: { type: Schema.Types.Mixed, default: {} },
+    customFields: { type: [schoolCustomFieldSchema], default: [] },
+  },
+  { _id: false },
+);
 
 const schoolSchema = new Schema<ISchool>(
   {
@@ -14,8 +68,69 @@ const schoolSchema = new Schema<ISchool>(
     slug: { type: String, required: true, unique: true, index: true },
     timezone: { type: String, required: true, default: "America/New_York" },
     status: { type: String, enum: ["active", "disabled"], default: "active" },
+    favoritesTemplate: {
+      type: favoritesTemplateSchema,
+      default: () => ({
+        enabledPlatformFieldKeys: [],
+        overrides: {},
+        customFields: [],
+      }),
+    },
   },
   { timestamps: true },
 );
 
 export const School = registerModel<ISchool>("School", schoolSchema);
+
+export function emptyFavoritesTemplate(): ISchoolFavoritesTemplate {
+  return {
+    enabledPlatformFieldKeys: [],
+    overrides: {},
+    customFields: [],
+  };
+}
+
+function plainCustomField(
+  c: ISchoolCustomFavoriteField,
+): ISchoolCustomFavoriteField {
+  const raw = c as ISchoolCustomFavoriteField & {
+    toObject?: () => ISchoolCustomFavoriteField;
+  };
+  const field = typeof raw.toObject === "function" ? raw.toObject() : c;
+  return {
+    key: field.key,
+    label: field.label,
+    fieldType: field.fieldType,
+    required: Boolean(field.required),
+    ...(field.helpText ? { helpText: field.helpText } : {}),
+    ...(field.select?.options?.length
+      ? {
+          select: {
+            options: [...field.select.options],
+            ...(field.select.otherOptionKey
+              ? { otherOptionKey: field.select.otherOptionKey }
+              : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+export function serializeFavoritesTemplate(
+  template: ISchoolFavoritesTemplate | undefined,
+): ISchoolFavoritesTemplate {
+  const t = template ?? emptyFavoritesTemplate();
+  const overrides: Record<string, ISchoolFieldOverride> = {};
+  if (t.overrides instanceof Map) {
+    for (const [k, v] of t.overrides.entries()) {
+      overrides[k] = v as ISchoolFieldOverride;
+    }
+  } else {
+    Object.assign(overrides, t.overrides ?? {});
+  }
+  return {
+    enabledPlatformFieldKeys: [...(t.enabledPlatformFieldKeys ?? [])],
+    overrides,
+    customFields: (t.customFields ?? []).map(plainCustomField),
+  };
+}

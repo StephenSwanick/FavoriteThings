@@ -1,3 +1,5 @@
+export const instant = false;
+
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";

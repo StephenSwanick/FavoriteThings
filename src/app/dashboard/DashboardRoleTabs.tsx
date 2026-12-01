@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { FtAdminFavoriteFieldsPanel } from "./FtAdminFavoriteFieldsPanel";
+import { SchoolAdminFavoritesTemplatePanel } from "./SchoolAdminFavoritesTemplatePanel";
 
 type SchoolRow = {
   id: string;
@@ -306,6 +308,9 @@ function FtAdminSchoolsPanel() {
           <span className="font-medium">users</span>
         </p>
       ) : null}
+      <CollapsibleSection title="Favorite field catalog" defaultOpen>
+        <FtAdminFavoriteFieldsPanel />
+      </CollapsibleSection>
       <CollapsibleSection title="Assign School Admin" defaultOpen>
         <FtAdminAssignSchoolAdmin
           schools={schools}
@@ -397,21 +402,32 @@ function SchoolAdminPanel({
 }: {
   schools: { id: string; name: string; slug: string }[];
 }) {
-  return (
-    <CollapsibleSection title="Your schools" defaultOpen>
+  if (schools.length === 0) {
+    return (
       <p className="text-sm text-muted-foreground">
-        You can manage this school&apos;s roles and settings from here. More
-        tools will be added next.
+        No school assigned. Ask an FT Admin to grant School Admin access.
       </p>
-      <ul className="space-y-2 text-sm">
-        {schools.map((s) => (
-          <li key={s.id} className="font-medium">
-            {s.name}{" "}
-            <span className="font-normal text-muted-foreground">({s.slug})</span>
-          </li>
-        ))}
-      </ul>
-    </CollapsibleSection>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <CollapsibleSection title="Your schools">
+        <ul className="space-y-2 text-sm">
+          {schools.map((s) => (
+            <li key={s.id} className="font-medium">
+              {s.name}{" "}
+              <span className="font-normal text-muted-foreground">
+                ({s.slug})
+              </span>
+            </li>
+          ))}
+        </ul>
+      </CollapsibleSection>
+      <CollapsibleSection title="Favorites template" defaultOpen>
+        <SchoolAdminFavoritesTemplatePanel schools={schools} />
+      </CollapsibleSection>
+    </div>
   );
 }
 

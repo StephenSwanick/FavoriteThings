@@ -232,6 +232,18 @@ Public or join-code **browsing** may stay unauthenticated per school policy; **c
 
 Clerk Organizations per school remain **optional later**; Mongo `schoolAccess` is the source of truth for v1.
 
+### Favorites template (implemented 2026-11-30)
+
+Three layers:
+
+| Layer | Mongo | Notes |
+|-------|--------|--------|
+| **Platform field library** | `dev.admin` → `_id: "favoriteFields"` | FT Admin CRUD; field types: `short_text`, `long_text`, `url`, `single_select`, `single_select_with_other`. Seeded defaults (coffee, dietary_notes, favorite_color + **other**, etc.). |
+| **School template** | `schools.favoritesTemplate` | `enabledPlatformFieldKeys[]`, `overrides` (per-key label/required/help), `customFields[]` (keys must be `custom.*`). |
+| **Recipient answers** | (later) on `recipients` | Not built yet — template only defines the form. |
+
+**`single_select_with_other`:** stored value shape `{ choice, otherText? }` when recipient form exists; options list must include the `other` key (e.g. `other`) to unlock free-text.
+
 ---
 
 ## School Admin workspace (v1 design)
@@ -511,8 +523,11 @@ Same parent, two schools (e.g. move or divorced households): two allowance rows,
 |------|--------|
 | FT Admin: schools CRUD, assign School Admin | Shipped on `main` (local tested) |
 | `admin.roles` catalog, `users.schoolAccess` | Shipped |
-| School Admin dashboard tools (grades, staff, template, coordinators) | **Design only** — see [School Admin workspace](#school-admin-workspace-v1-design) |
-| Clerk post-sign-in → `/dashboard` | Env + pages updated; verify on localhost |
+| FT Admin: platform favorite field catalog (`admin.favoriteFields`) | Shipped |
+| School Admin: `schools.favoritesTemplate` (enable catalog + `custom.*`) | Shipped (local tested) |
+| School Admin: grades, staff roster, coordinators | **Design / not built** |
+| Recipient favorites form (answers from template) | **Not built** |
+| Clerk post-sign-in → `/dashboard` | Env + pages; verify on localhost |
 
 ## Repo
 
