@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SerializedSchoolCoordinator } from "@/lib/parse-school-coordinator-input";
 
-import { AssignCoordinatorRoleForm } from "./AssignCoordinatorRoleForm";
-import { CollapsibleSection } from "./CollapsibleSection";
 import { fieldClass, inlineKeyClass } from "./dashboard-ui";
 
 type SchoolOption = { id: string; name: string; slug: string };
@@ -68,6 +66,7 @@ export function SchoolAdminCoordinatorsPanel({
   const [showInactive, setShowInactive] = useState(false);
   const [form, setForm] = useState<FormState | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingLinked, setEditingLinked] = useState(false);
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -106,17 +105,15 @@ export function SchoolAdminCoordinatorsPanel({
 
   function openCreate() {
     setEditingId(null);
+    setEditingLinked(false);
     setForm(emptyForm(gradeOptions));
     setMessage(undefined);
     setError(undefined);
   }
 
   function openEdit(entry: SerializedSchoolCoordinator) {
-    if (entry.linkStatus === "linked") {
-      setError("Linked coordinators cannot be edited yet.");
-      return;
-    }
     setEditingId(entry.id);
+    setEditingLinked(entry.linkStatus === "linked");
     setForm(formFromEntry(entry, gradeOptions));
     setMessage(undefined);
     setError(undefined);
@@ -162,11 +159,12 @@ export function SchoolAdminCoordinatorsPanel({
     );
     setForm(null);
     setEditingId(null);
+    setEditingLinked(false);
     await load();
   }
 
   async function deactivate(id: string, name: string) {
-    if (!confirm(`Mark “${name}” inactive as coordinator?`)) return;
+    if (!confirm(`Remove “${name}” from grade coordinators?`)) return;
     setError(undefined);
     const res = await fetch(
       `/api/school/school-coordinators/${id}?schoolId=${encodeURIComponent(schoolId)}`,
@@ -174,9 +172,30 @@ export function SchoolAdminCoordinatorsPanel({
     );
     const data = (await res.json()) as { error?: string };
     if (!res.ok) {
-      setError(data.error ?? "Could not deactivate");
+      setError(data.error ?? "Could not remove");
       return;
     }
+    await load();
+  }
+
+  async function enableLogin(entry: SerializedSchoolCoordinator) {
+    setError(undefined);
+    setMessage(undefined);
+    setPending(true);
+    const res = await fetch("/api/users/coordinator", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ schoolId, coordinatorEntryId: entry.id }),
+    });
+    const data = (await res.json()) as { error?: string };
+    setPending(false);
+    if (!res.ok) {
+      setError(data.error ?? "Could not enable login");
+      return;
+    }
+    setMessage(
+      `Login enabled for ${entry.workEmail}. They should see the Coordinator tab after refresh or sign-in.`,
+    );
     await load();
   }
 
@@ -205,29 +224,17 @@ export function SchoolAdminCoordinatorsPanel({
       )}
 
       <p className="text-sm leading-snug text-muted-foreground">
-        <span className="font-medium text-foreground">Add coordinator</span>{" "}
-        puts them on the school list (
-        <span className={inlineKeyClass}>schoolCoordinators</span>).{" "}
-        <span className="font-medium text-foreground">Grant coordinator login</span>{" "}
-        picks from that list and turns on the Coordinator tab when they have (or
-        will get) a Clerk account. Configure the grades template first.
+        One school list (
+        <span className={inlineKeyClass}>schoolCoordinators</span>). Add or
+        remove people here; the Coordinator tab follows this list when they sign
+        in (work email must match). Use{" "}
+        <span className="font-medium text-foreground">Enable login</span> on a
+        row to apply immediately. Set up grades template first.
       </p>
-
-      <CollapsibleSection title="Grant coordinator login">
-        <AssignCoordinatorRoleForm
-          schools={
-            schoolId
-              ? schools.filter((s) => s.id === schoolId)
-              : schools
-          }
-          schoolIdOptional={(schoolId ? schools.filter((s) => s.id === schoolId) : schools).length === 1}
-          requireRosterEntry
-        />
-      </CollapsibleSection>
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn-primary" onClick={openCreate}>
-          Add coordinator
+          Add
         </button>
         <label className="flex cursor-pointer items-center gap-2 text-sm">
           <input
@@ -244,25 +251,26 @@ export function SchoolAdminCoordinatorsPanel({
           <li className="p-4 text-muted-foreground">No coordinators yet</li>
         ) : (
           entries.map((e) => (
-            <li key={e.id} className="flex items-center gap-2 px-3 py-2">
-              <p className="min-w-0 flex-1 truncate leading-snug">
-                <span className="font-medium text-foreground">
+            <li key={e.id} className="flex items-start gap-2 px-3 py-2.5">
+              <div className="min-w-0 flex-1 leading-snug">
+                <p className="font-medium text-foreground">
                   {e.firstName} {e.lastName}
-                  {e.status === "inactive" ? " (inactive)" : ""}
-                </span>
-                <span className="text-muted-foreground">
-                  {" · "}
-                  {e.workEmail}
-                  {e.gradeCatalogKeys.length
-                    ? ` · ${e.gradeCatalogKeys.join(", ")}`
-                    : ""}
-                  {e.linkStatus !== "unlinked" ? ` · ${e.linkStatus}` : ""}
-                </span>
-              </p>
+                </p>
+                <p className="truncate text-muted-foreground">{e.workEmail}</p>
+              </div>
+              {e.status === "active" && e.linkStatus !== "linked" ? (
+                <button
+                  type="button"
+                  className="shrink-0 rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/40 disabled:opacity-50"
+                  disabled={pending}
+                  onClick={() => void enableLogin(e)}
+                >
+                  Enable login
+                </button>
+              ) : null}
               <button
                 type="button"
-                className="shrink-0 rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/40 disabled:opacity-50"
-                disabled={e.linkStatus === "linked"}
+                className="shrink-0 rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/40"
                 onClick={() => openEdit(e)}
               >
                 Edit
@@ -275,7 +283,7 @@ export function SchoolAdminCoordinatorsPanel({
                     void deactivate(e.id, `${e.firstName} ${e.lastName}`)
                   }
                 >
-                  Deactivate
+                  Remove
                 </button>
               ) : null}
             </li>
@@ -291,6 +299,22 @@ export function SchoolAdminCoordinatorsPanel({
           <h3 className="text-sm font-semibold">
             {editingId ? "Edit coordinator" : "New coordinator"}
           </h3>
+          {editingId ? (
+            <p className="text-sm text-muted-foreground">
+              {(() => {
+                const entry = entries.find((row) => row.id === editingId);
+                if (!entry) return null;
+                const parts = [
+                  `Roster: ${entry.status}`,
+                  `Login: ${entry.linkStatus}`,
+                ];
+                if (entry.gradeCatalogKeys.length) {
+                  parts.push(`Grades: ${entry.gradeCatalogKeys.join(", ")}`);
+                }
+                return parts.join(" · ");
+              })()}
+            </p>
+          ) : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <input
               className={fieldClass}
@@ -316,12 +340,18 @@ export function SchoolAdminCoordinatorsPanel({
               type="email"
               required
               autoComplete="email"
+              readOnly={editingLinked}
               value={form.workEmail}
               onChange={(e) =>
                 setForm((f) => (f ? { ...f, workEmail: e.target.value } : f))
               }
             />
           </div>
+          {editingLinked ? (
+            <p className="text-xs text-muted-foreground">
+              Login is linked — work email cannot be changed here.
+            </p>
+          ) : null}
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">Grade teams</legend>
             {gradeOptions.length === 0 ? (
@@ -368,7 +398,10 @@ export function SchoolAdminCoordinatorsPanel({
             <button
               type="button"
               className="rounded-lg border border-border px-3 py-2 text-sm"
-              onClick={() => setForm(null)}
+              onClick={() => {
+                setForm(null);
+                setEditingLinked(false);
+              }}
             >
               Cancel
             </button>

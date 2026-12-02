@@ -125,7 +125,7 @@ function FtAdminAssignSchoolAdmin({
     const dbNote = data.database ? ` Saved to ${data.database}.users` : "";
     const schoolNote = data.school?.name ? ` at ${data.school.name}.` : ".";
     setMessage(
-      `School Admin assigned to ${selectedUser.email}${schoolNote}${dbNote}`,
+      `School Admin assigned to ${selectedUser.email}${schoolNote}${dbNote} Refresh the page (or switch tabs) to see the School Admin pill.`,
     );
     await loadUsers();
     onAssigned();

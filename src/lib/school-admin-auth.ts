@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { AuthContext } from "@/lib/api-auth";
 import { requireAuth } from "@/lib/api-auth";
+import { isFtAdminEmail } from "@/lib/ft-admin";
 import { schoolAdminSchoolIds } from "@/lib/school-access";
 
 export type SchoolAdminContext = AuthContext & {
@@ -32,22 +33,37 @@ export async function resolveSchoolAdminScope(
   const authResult = await requireAuth();
   if (authResult instanceof NextResponse) return authResult;
 
+  const ftAdmin = isFtAdminEmail(authResult.dbUser.email);
   const allowed = schoolAdminSchoolIds(authResult.dbUser);
-  if (allowed.length === 0) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
 
   const schoolId = schoolIdFromClient?.trim();
   if (schoolId) {
-    if (!allowed.includes(schoolId)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!ftAdmin && !allowed.includes(schoolId)) {
+      return NextResponse.json(
+        { error: "School Admin access required for this school" },
+        { status: 403 },
+      );
     }
     return { ...authResult, schoolAdminSchoolIds: allowed, schoolId };
   }
 
-  if (allowed.length > 1) {
+  if (!ftAdmin && allowed.length === 0) {
+    return NextResponse.json(
+      { error: "School Admin access required for this school" },
+      { status: 403 },
+    );
+  }
+
+  if (!ftAdmin && allowed.length > 1) {
     return NextResponse.json(
       { error: "schoolId is required when you admin multiple schools" },
+      { status: 400 },
+    );
+  }
+
+  if (ftAdmin) {
+    return NextResponse.json(
+      { error: "schoolId is required" },
       { status: 400 },
     );
   }
@@ -55,6 +71,6 @@ export async function resolveSchoolAdminScope(
   return {
     ...authResult,
     schoolAdminSchoolIds: allowed,
-    schoolId: allowed[0],
+    schoolId: allowed[0]!,
   };
 }

@@ -1,5 +1,10 @@
 import mongoose from "mongoose";
 import { emptySchoolRoleFlags } from "@/lib/role-keys";
+import {
+  normalizeSchoolRoleFlags,
+  setSchoolRoleFlag,
+} from "@/lib/school-role-flags";
+import { mergeSchoolAccessBySchool } from "@/lib/school-access";
 import { School } from "@/models/School";
 import type { ISchoolAccess } from "@/models/User";
 
@@ -58,7 +63,10 @@ export async function reconcileCoordinatorRolesFromSchoolRosters(params: {
     }
   }
 
-  const list = [...(params.schoolAccess ?? [])];
+  const list = mergeSchoolAccessBySchool(params.schoolAccess).map((a) => ({
+    ...a,
+    roles: normalizeSchoolRoleFlags(a.roles),
+  }));
 
   for (const schoolId of entitledSchoolIds) {
     const index = list.findIndex((a) => String(a.schoolId) === schoolId);
@@ -67,11 +75,7 @@ export async function reconcileCoordinatorRolesFromSchoolRosters(params: {
       list[index] = {
         ...existing,
         status: "active",
-        roles: {
-          ...emptySchoolRoleFlags(),
-          ...existing.roles,
-          coordinator: true,
-        },
+        roles: setSchoolRoleFlag(existing.roles, "coordinator", true),
       };
     } else {
       list.push({
@@ -85,16 +89,14 @@ export async function reconcileCoordinatorRolesFromSchoolRosters(params: {
 
   for (let i = 0; i < list.length; i++) {
     const access = list[i]!;
-    if (access.status !== "active" || !access.roles?.coordinator) continue;
+    if (access.status !== "active") continue;
+    const flags = normalizeSchoolRoleFlags(access.roles);
+    if (!flags.coordinator) continue;
     const sid = String(access.schoolId);
     if (!entitledSchoolIds.has(sid)) {
       list[i] = {
         ...access,
-        roles: {
-          ...emptySchoolRoleFlags(),
-          ...access.roles,
-          coordinator: false,
-        },
+        roles: setSchoolRoleFlag(flags, "coordinator", false),
       };
     }
   }

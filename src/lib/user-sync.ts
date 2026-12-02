@@ -1,6 +1,7 @@
 import type { User as ClerkUser } from "@clerk/backend";
 import { connectDb } from "@/lib/db";
 import { isFtAdminEmail } from "@/lib/ft-admin";
+import { mergeSchoolAccessBySchool } from "@/lib/school-access";
 import { reconcileCoordinatorRolesFromSchoolRosters } from "@/lib/reconcile-coordinator-access";
 import { User } from "@/models/User";
 
@@ -44,13 +45,14 @@ export async function syncUserFromClerk(clerkUser: ClerkUser) {
     user.lastSeenAt = new Date();
   }
 
-  user.schoolAccess = await reconcileCoordinatorRolesFromSchoolRosters({
+  const reconciled = await reconcileCoordinatorRolesFromSchoolRosters({
     clerkUserId: clerkUser.id,
     email: normalizedEmail,
     userId: user._id,
     schoolAccess: user.schoolAccess,
   });
-
+  user.schoolAccess = mergeSchoolAccessBySchool(reconciled);
+  user.markModified("schoolAccess");
   await user.save();
   return user;
 }

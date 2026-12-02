@@ -182,6 +182,21 @@ Clerk redirect URLs on local (2026-11-30): `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `SI
 
 ### Next build
 
+- [x] School Admin + coordinator role merge, UI polish — Session 9
+
+---
+
+## Session 9 — Coordinator list UX and role merge (2026-12-03, local)
+
+### Done
+
+- [x] **Single Grade coordinators list** — Add / Edit / Remove; per-row **Enable login** (no separate grant section).
+- [x] **schoolAccess** dedupe per school; reconcile preserves **school_admin**; normalize Mongoose role flags.
+- [x] **FT Admin** bypass on school-scoped coordinator APIs when `schoolId` set.
+- [x] List UI: name + email rows; roster/login/grades in **Edit** (linked rows editable except work email).
+
+### Next build
+
 - [ ] `gradeCatalogKeys` on `schoolAccess` from roster; recipient reconcile from `schoolRoster`
 - [ ] Coordinator workspace tools (treat checklist)
 

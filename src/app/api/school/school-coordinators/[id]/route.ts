@@ -44,23 +44,28 @@ export async function PATCH(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  if (existing.linkStatus === "linked") {
-    return NextResponse.json(
-      {
-        error:
-          "Linked coordinators cannot be edited here yet. Unlink first (coming soon).",
-      },
-      { status: 400 },
-    );
-  }
-
+  const linked = existing.linkStatus === "linked";
   const merged = {
     firstName: raw.firstName ?? existing.firstName,
     lastName: raw.lastName ?? existing.lastName,
-    workEmail: raw.workEmail ?? existing.workEmail,
+    workEmail: linked
+      ? existing.workEmail
+      : raw.workEmail ?? existing.workEmail,
     gradeCatalogKeys: raw.gradeCatalogKeys ?? existing.gradeCatalogKeys,
     status: raw.status ?? existing.status,
   };
+
+  if (
+    linked &&
+    typeof raw.workEmail === "string" &&
+    raw.workEmail.trim().toLowerCase() !==
+      existing.workEmail.trim().toLowerCase()
+  ) {
+    return NextResponse.json(
+      { error: "Cannot change work email on a linked coordinator row" },
+      { status: 400 },
+    );
+  }
 
   const platformLevels = await ensureGradeLevelCatalog();
   const parsed = parseSchoolCoordinatorRecord(school, merged, {

@@ -4,7 +4,10 @@ import { connectDb } from "@/lib/db";
 import { requireFtAdmin } from "@/lib/api-auth";
 import { ensureAdminRolesDocument } from "@/lib/admin-roles";
 import { getDataDbName } from "@/lib/data-db";
-import { mergeSchoolAccessAssignment } from "@/lib/school-access";
+import {
+  mergeSchoolAccessAssignment,
+  mergeSchoolAccessBySchool,
+} from "@/lib/school-access";
 import { School } from "@/models/School";
 import { User, type ISchoolAccess } from "@/models/User";
 
@@ -59,12 +62,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const schoolAccess = mergeSchoolAccessAssignment({
-    schoolAccess: existing.schoolAccess,
-    schoolId,
-    role: "school_admin",
-    assignedByClerkId: authResult.userId,
-  });
+  const schoolAccess = mergeSchoolAccessBySchool(
+    mergeSchoolAccessAssignment({
+      schoolAccess: existing.schoolAccess,
+      schoolId,
+      role: "school_admin",
+      assignedByClerkId: authResult.userId,
+    }),
+  );
 
   let user;
   try {
