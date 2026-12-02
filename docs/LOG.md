@@ -150,14 +150,47 @@ Clerk redirect URLs on local (2026-11-30): `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `SI
 
 ### Next build
 
-- [ ] Coordinators → link/claim → `userProfile`
+- [x] **`schoolCoordinators`** manual CRUD — Session 7
+
+---
+
+## Session 7 — Grade coordinators list (2026-12-02, local)
+
+### Done
+
+- [x] **`schools.schoolCoordinators[]`** — embedded on school; `firstName`, `lastName`, `workEmail`, `gradeCatalogKeys`, link placeholders.
+- [x] APIs: `GET/POST /api/school/school-coordinators`, `PATCH/DELETE …/[id]` (School Admin auth).
+- [x] School Admin **Grade coordinators** panel (after staff roster).
+- [x] **`DISCUSSION.md`** — school-side coordinator list → `users.schoolAccess` when linked.
+
+### Next build
+
+- [x] Coordinator workspace pill, grant login, roster enforcement — Session 8
+
+---
+
+## Session 8 — Coordinator role, grant login, sync enforcement (2026-12-02, local)
+
+### Done
+
+- [x] **`schoolCoordinators`** CRUD (embedded on school) + School Admin UI; sections **collapsed by default** (`CollapsibleSection`).
+- [x] **Coordinator** dashboard tab when `schoolAccess.roles.coordinator`.
+- [x] **Grant coordinator login** — pick from school coordinator list (not global user DB); `POST /api/users/coordinator`; School Admin + Coordinator (+ FT Admin email bypass).
+- [x] Roster link states: **invited** / **linked** on grant; server requires roster row for non–FT Admin.
+- [x] **`reconcileCoordinatorRolesFromSchoolRosters`** on every `syncUserFromClerk` — pills follow roster; `coordinator` toggled off if not on active list.
+- [x] **`DISCUSSION.md`** — dual roster, coordinator alignment, `users` vs `schoolCoordinators`.
+
+### Next build
+
+- [ ] `gradeCatalogKeys` on `schoolAccess` from roster; recipient reconcile from `schoolRoster`
+- [ ] Coordinator workspace tools (treat checklist)
 
 ---
 
 ## Not done yet
 
 - [ ] **Vercel Production:** `MONGODB_URI`, `FT_ADMIN_EMAIL`, Clerk redirect env vars; smoke `/dashboard`
-- [ ] Coordinators, link/claim, `userProfile` — still to build
+- [ ] Recipient reconcile from `schoolRoster` (coordinator path done)
 - [ ] Stripe Connect, parent board, public grade board
 - [ ] Clerk Production + custom domain (when user wants off `accounts.dev` / `pk_test` on prod URL)
 - [ ] Open product decisions in `DISCUSSION.md` (Connect per coordinator vs school, etc.)

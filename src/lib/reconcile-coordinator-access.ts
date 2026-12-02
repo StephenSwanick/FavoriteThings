@@ -1,0 +1,103 @@
+import mongoose from "mongoose";
+import { emptySchoolRoleFlags } from "@/lib/role-keys";
+import { School } from "@/models/School";
+import type { ISchoolAccess } from "@/models/User";
+
+/**
+ * Coordinator pills use `schoolAccess[].roles.coordinator`.
+ * Authority for that flag: active rows on `schools.schoolCoordinators` linked by
+ * `clerkUserId` or `workEmail`. Re-run on each Clerk sync (login / dashboard).
+ */
+export async function reconcileCoordinatorRolesFromSchoolRosters(params: {
+  clerkUserId: string;
+  email: string;
+  userId: mongoose.Types.ObjectId;
+  schoolAccess: ISchoolAccess[] | undefined;
+}): Promise<ISchoolAccess[]> {
+  const email = params.email.trim().toLowerCase();
+
+  const schools = await School.find({
+    schoolCoordinators: {
+      $elemMatch: {
+        status: "active",
+        $or: [{ clerkUserId: params.clerkUserId }, { workEmail: email }],
+      },
+    },
+  });
+
+  const entitledSchoolIds = new Set<string>();
+
+  for (const school of schools) {
+    const entry = school.schoolCoordinators?.find(
+      (e) =>
+        e.status === "active" &&
+        (e.clerkUserId === params.clerkUserId ||
+          e.workEmail.trim().toLowerCase() === email),
+    );
+    if (!entry) continue;
+
+    const schoolId = String(school._id);
+    entitledSchoolIds.add(schoolId);
+
+    let dirty = false;
+    if (entry.clerkUserId !== params.clerkUserId) {
+      entry.clerkUserId = params.clerkUserId;
+      dirty = true;
+    }
+    if (entry.linkStatus !== "linked") {
+      entry.linkStatus = "linked";
+      dirty = true;
+    }
+    if (String(entry.linkedProfileId ?? "") !== String(params.userId)) {
+      entry.linkedProfileId = params.userId;
+      dirty = true;
+    }
+    if (dirty) {
+      school.markModified("schoolCoordinators");
+      await school.save();
+    }
+  }
+
+  const list = [...(params.schoolAccess ?? [])];
+
+  for (const schoolId of entitledSchoolIds) {
+    const index = list.findIndex((a) => String(a.schoolId) === schoolId);
+    if (index >= 0) {
+      const existing = list[index]!;
+      list[index] = {
+        ...existing,
+        status: "active",
+        roles: {
+          ...emptySchoolRoleFlags(),
+          ...existing.roles,
+          coordinator: true,
+        },
+      };
+    } else {
+      list.push({
+        schoolId: new mongoose.Types.ObjectId(schoolId),
+        status: "active",
+        roles: { ...emptySchoolRoleFlags(), coordinator: true },
+        gradeIds: [],
+      });
+    }
+  }
+
+  for (let i = 0; i < list.length; i++) {
+    const access = list[i]!;
+    if (access.status !== "active" || !access.roles?.coordinator) continue;
+    const sid = String(access.schoolId);
+    if (!entitledSchoolIds.has(sid)) {
+      list[i] = {
+        ...access,
+        roles: {
+          ...emptySchoolRoleFlags(),
+          ...access.roles,
+          coordinator: false,
+        },
+      };
+    }
+  }
+
+  return list;
+}

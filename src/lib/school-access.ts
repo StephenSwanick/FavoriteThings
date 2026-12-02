@@ -30,12 +30,29 @@ export function userIsSchoolAdmin(user: Pick<IUser, "schoolAccess">): boolean {
   );
 }
 
+export function userIsCoordinator(user: Pick<IUser, "schoolAccess">): boolean {
+  return (
+    user.schoolAccess?.some(
+      (a) => a.status === "active" && a.roles?.coordinator === true,
+    ) ?? false
+  );
+}
+
 export function schoolAdminSchoolIds(
   user: Pick<IUser, "schoolAccess">,
 ): string[] {
   if (!user.schoolAccess) return [];
   return user.schoolAccess
     .filter((a) => a.status === "active" && a.roles?.school_admin === true)
+    .map((a) => accessSchoolId(a));
+}
+
+export function coordinatorSchoolIds(
+  user: Pick<IUser, "schoolAccess">,
+): string[] {
+  if (!user.schoolAccess) return [];
+  return user.schoolAccess
+    .filter((a) => a.status === "active" && a.roles?.coordinator === true)
     .map((a) => accessSchoolId(a));
 }
 

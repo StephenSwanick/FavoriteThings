@@ -6,8 +6,12 @@ import { FtAdminFavoriteFieldsPanel } from "./FtAdminFavoriteFieldsPanel";
 import { FtAdminGradeLevelsPanel } from "./FtAdminGradeLevelsPanel";
 import { SchoolAdminFavoritesTemplatePanel } from "./SchoolAdminFavoritesTemplatePanel";
 import { SchoolAdminGradesTemplatePanel } from "./SchoolAdminGradesTemplatePanel";
+import { AssignCoordinatorRoleForm } from "./AssignCoordinatorRoleForm";
+import { CoordinatorPanel } from "./CoordinatorPanel";
+import { SchoolAdminCoordinatorsPanel } from "./SchoolAdminCoordinatorsPanel";
 import { SchoolAdminSchoolRosterPanel } from "./SchoolAdminSchoolRosterPanel";
-import { dashboardSectionTitleClass, fieldClass } from "./dashboard-ui";
+import { CollapsibleSection } from "./CollapsibleSection";
+import { fieldClass } from "./dashboard-ui";
 
 type SchoolRow = {
   id: string;
@@ -52,40 +56,6 @@ function Message({ error, message }: { error?: string; message?: string }) {
     >
       {error ?? message}
     </p>
-  );
-}
-
-function CollapsibleSection({
-  title,
-  defaultOpen = false,
-  children,
-}: {
-  title: string;
-  defaultOpen?: boolean;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-
-  return (
-    <section className="rounded-lg border border-border bg-card shadow-sm">
-      <button
-        type="button"
-        className="flex w-full items-center justify-between gap-3 p-3 text-left"
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <span className={dashboardSectionTitleClass}>{title}</span>
-        <span
-          className={`text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
-          aria-hidden
-        >
-          ▼
-        </span>
-      </button>
-      {open ? (
-        <div className="space-y-3 border-t border-border p-3 text-sm">{children}</div>
-      ) : null}
-    </section>
   );
 }
 
@@ -310,14 +280,20 @@ function FtAdminSchoolsPanel() {
           <span className="font-medium">users</span>
         </p>
       ) : null}
-      <CollapsibleSection title="Favorite field catalog" defaultOpen>
+      <CollapsibleSection title="Favorite field catalog">
         <FtAdminFavoriteFieldsPanel />
       </CollapsibleSection>
-      <CollapsibleSection title="Grade level catalog" defaultOpen>
+      <CollapsibleSection title="Grade level catalog">
         <FtAdminGradeLevelsPanel />
       </CollapsibleSection>
-      <CollapsibleSection title="Assign School Admin" defaultOpen>
+      <CollapsibleSection title="Assign School Admin">
         <FtAdminAssignSchoolAdmin
+          schools={schools}
+          onAssigned={() => setRefreshKey((k) => k + 1)}
+        />
+      </CollapsibleSection>
+      <CollapsibleSection title="Assign Coordinator">
+        <AssignCoordinatorRoleForm
           schools={schools}
           onAssigned={() => setRefreshKey((k) => k + 1)}
         />
@@ -370,7 +346,7 @@ function FtAdminSchoolsPanel() {
         <Message error={error} message={message} />
         </form>
       </CollapsibleSection>
-      <CollapsibleSection title="Schools" defaultOpen>
+      <CollapsibleSection title="Schools">
         <ul className="divide-y divide-border rounded-lg border border-border bg-muted/30 text-sm">
           {schools.length === 0 ? (
             <li className="p-4 text-muted-foreground">No schools yet</li>
@@ -431,13 +407,16 @@ function SchoolAdminPanel({
           </ul>
         </CollapsibleSection>
       ) : null}
-      <CollapsibleSection title="School staff roster" defaultOpen>
+      <CollapsibleSection title="School staff roster">
         <SchoolAdminSchoolRosterPanel schools={schools} />
       </CollapsibleSection>
-      <CollapsibleSection title="Favorites template" defaultOpen>
+      <CollapsibleSection title="Grade coordinators">
+        <SchoolAdminCoordinatorsPanel schools={schools} />
+      </CollapsibleSection>
+      <CollapsibleSection title="Favorites template">
         <SchoolAdminFavoritesTemplatePanel schools={schools} />
       </CollapsibleSection>
-      <CollapsibleSection title="Grades template" defaultOpen>
+      <CollapsibleSection title="Grades template">
         <SchoolAdminGradesTemplatePanel schools={schools} />
       </CollapsibleSection>
     </div>
@@ -447,24 +426,29 @@ function SchoolAdminPanel({
 export type DashboardRoleTabsProps = {
   isFtAdmin: boolean;
   isSchoolAdmin: boolean;
+  isCoordinator: boolean;
   schoolAdminSchools: { id: string; name: string; slug: string }[];
+  coordinatorSchools: { id: string; name: string; slug: string }[];
   hasWorkspaceAccess: boolean;
 };
 
-type WorkspaceTab = "ft_admin" | "school_admin";
+type WorkspaceTab = "ft_admin" | "school_admin" | "coordinator";
 
 export function DashboardRoleTabs({
   isFtAdmin,
   isSchoolAdmin,
+  isCoordinator,
   schoolAdminSchools,
+  coordinatorSchools,
   hasWorkspaceAccess,
 }: DashboardRoleTabsProps) {
   const tabs = useMemo(() => {
     const list: { id: WorkspaceTab; label: string }[] = [];
     if (isFtAdmin) list.push({ id: "ft_admin", label: "FT Admin" });
     if (isSchoolAdmin) list.push({ id: "school_admin", label: "School Admin" });
+    if (isCoordinator) list.push({ id: "coordinator", label: "Coordinator" });
     return list;
-  }, [isFtAdmin, isSchoolAdmin]);
+  }, [isFtAdmin, isSchoolAdmin, isCoordinator]);
 
   const [active, setActive] = useState<WorkspaceTab>(
     tabs[0]?.id ?? "ft_admin",
@@ -509,6 +493,9 @@ export function DashboardRoleTabs({
       {active === "ft_admin" && isFtAdmin ? <FtAdminSchoolsPanel /> : null}
       {active === "school_admin" && isSchoolAdmin ? (
         <SchoolAdminPanel schools={schoolAdminSchools} />
+      ) : null}
+      {active === "coordinator" && isCoordinator ? (
+        <CoordinatorPanel schools={coordinatorSchools} />
       ) : null}
     </div>
   );

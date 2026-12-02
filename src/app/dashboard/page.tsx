@@ -7,7 +7,9 @@ import { connectDb } from "@/lib/db";
 import { syncUserFromClerk } from "@/lib/user-sync";
 import { isFtAdminEmail } from "@/lib/ft-admin";
 import {
+  coordinatorSchoolIds,
   schoolAdminSchoolIds,
+  userIsCoordinator,
   userIsSchoolAdmin,
 } from "@/lib/school-access";
 import {
@@ -30,6 +32,7 @@ export default async function DashboardPage() {
   const userRecord = dbUser.toObject();
   const isFtAdmin = isFtAdminEmail(dbUser.email);
   const isSchoolAdmin = userIsSchoolAdmin(userRecord);
+  const isCoordinator = userIsCoordinator(userRecord);
 
   await ensureAdminRolesDocument();
 
@@ -48,10 +51,8 @@ export default async function DashboardPage() {
   const accessLines = describeUserAccess(userRecord, schoolNamesById);
   const hasWorkspaceAccess = userHasAnyAccess(userRecord, isFtAdmin);
 
-  let schoolAdminSchools: { id: string; name: string; slug: string }[] = [];
-  if (isSchoolAdmin) {
-    const ids = schoolAdminSchoolIds(userRecord);
-    schoolAdminSchools = schoolsForAccess
+  function schoolsForRoleIds(ids: string[]) {
+    return schoolsForAccess
       .filter((s) => ids.includes(String(s._id)))
       .map((s) => ({
         id: String(s._id),
@@ -59,6 +60,14 @@ export default async function DashboardPage() {
         slug: s.slug,
       }));
   }
+
+  const schoolAdminSchools = isSchoolAdmin
+    ? schoolsForRoleIds(schoolAdminSchoolIds(userRecord))
+    : [];
+
+  const coordinatorSchools = isCoordinator
+    ? schoolsForRoleIds(coordinatorSchoolIds(userRecord))
+    : [];
 
   const configuredFtAdmin = process.env.FT_ADMIN_EMAIL?.toLowerCase().trim();
   const signedInEmail = dbUser.email.toLowerCase().trim();
@@ -69,7 +78,7 @@ export default async function DashboardPage() {
 
   const accessEmptyHint =
     accessLines.length === 0
-      ? "No school roles yet. FT Admin uses FT_ADMIN_EMAIL; School Admin is assigned under Assign School Admin."
+      ? "No school roles yet. FT Admin uses FT_ADMIN_EMAIL; School Admin and Coordinator are assigned under FT Admin → Assign."
       : undefined;
 
   const accessWarning = ftAdminEmailMismatch
@@ -87,7 +96,9 @@ export default async function DashboardPage() {
         <DashboardRoleTabs
           isFtAdmin={isFtAdmin}
           isSchoolAdmin={isSchoolAdmin}
+          isCoordinator={isCoordinator}
           schoolAdminSchools={schoolAdminSchools}
+          coordinatorSchools={coordinatorSchools}
           hasWorkspaceAccess={hasWorkspaceAccess}
         />
       </main>

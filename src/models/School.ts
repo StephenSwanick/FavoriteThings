@@ -11,6 +11,11 @@ import type {
 } from "@/lib/favorite-field-types";
 import {
   LINK_STATUSES,
+  SCHOOL_COORDINATOR_STATUSES,
+  type ISchoolCoordinatorEntry,
+} from "@/lib/school-coordinator-types";
+import {
+  LINK_STATUSES as ROSTER_LINK_STATUSES,
   RECIPIENT_TYPES,
   SCHOOL_ROSTER_STATUSES,
   type ISchoolRosterEntry,
@@ -24,6 +29,7 @@ export interface ISchool {
   favoritesTemplate?: ISchoolFavoritesTemplate;
   gradesTemplate?: ISchoolGradesTemplate;
   schoolRoster?: ISchoolRosterEntry[];
+  schoolCoordinators?: ISchoolCoordinatorEntry[];
 }
 
 const selectConfigSchema = new Schema(
@@ -110,7 +116,7 @@ const schoolRosterEntrySchema = new Schema<ISchoolRosterEntry>(
     favoriteAnswers: { type: Schema.Types.Mixed, default: {} },
     linkStatus: {
       type: String,
-      enum: LINK_STATUSES,
+      enum: ROSTER_LINK_STATUSES,
       default: "unlinked",
     },
     linkedProfileId: { type: Schema.Types.ObjectId },
@@ -118,6 +124,28 @@ const schoolRosterEntrySchema = new Schema<ISchoolRosterEntry>(
     status: {
       type: String,
       enum: SCHOOL_ROSTER_STATUSES,
+      default: "active",
+    },
+  },
+  { _id: true },
+);
+
+const schoolCoordinatorEntrySchema = new Schema<ISchoolCoordinatorEntry>(
+  {
+    firstName: { type: String, required: true },
+    lastName: { type: String, required: true },
+    workEmail: { type: String, required: true },
+    gradeCatalogKeys: { type: [String], default: [] },
+    linkStatus: {
+      type: String,
+      enum: LINK_STATUSES,
+      default: "unlinked",
+    },
+    linkedProfileId: { type: Schema.Types.ObjectId },
+    clerkUserId: String,
+    status: {
+      type: String,
+      enum: SCHOOL_COORDINATOR_STATUSES,
       default: "active",
     },
   },
@@ -147,6 +175,10 @@ const schoolSchema = new Schema<ISchool>(
     },
     schoolRoster: {
       type: [schoolRosterEntrySchema],
+      default: [],
+    },
+    schoolCoordinators: {
+      type: [schoolCoordinatorEntrySchema],
       default: [],
     },
   },
