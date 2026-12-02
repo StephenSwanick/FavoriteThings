@@ -6,6 +6,7 @@ import {
   parseSchoolRosterRecord,
   serializeSchoolRoster,
 } from "@/lib/parse-school-roster-input";
+import { ensureGradeLevelCatalog } from "@/lib/grade-level-catalog";
 import { findRosterEntryById } from "@/lib/school-roster-on-school";
 import { resolveSchoolAdminScope } from "@/lib/school-admin-auth";
 import { School } from "@/models/School";
@@ -73,7 +74,11 @@ export async function PATCH(request: Request, context: RouteContext) {
     );
   }
 
-  const parsed = parseSchoolRosterRecord(school, merged, { linked });
+  const platformLevels = await ensureGradeLevelCatalog();
+  const parsed = parseSchoolRosterRecord(school, merged, {
+    linked,
+    platformGradeLevels: platformLevels,
+  });
   if (!parsed.ok) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }

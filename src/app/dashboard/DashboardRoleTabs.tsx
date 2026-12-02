@@ -431,14 +431,14 @@ function SchoolAdminPanel({
           </ul>
         </CollapsibleSection>
       ) : null}
+      <CollapsibleSection title="School staff roster" defaultOpen>
+        <SchoolAdminSchoolRosterPanel schools={schools} />
+      </CollapsibleSection>
       <CollapsibleSection title="Favorites template" defaultOpen>
         <SchoolAdminFavoritesTemplatePanel schools={schools} />
       </CollapsibleSection>
       <CollapsibleSection title="Grades template" defaultOpen>
         <SchoolAdminGradesTemplatePanel schools={schools} />
-      </CollapsibleSection>
-      <CollapsibleSection title="School staff roster" defaultOpen>
-        <SchoolAdminSchoolRosterPanel schools={schools} />
       </CollapsibleSection>
     </div>
   );

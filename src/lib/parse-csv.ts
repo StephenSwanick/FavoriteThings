@@ -1,4 +1,30 @@
 /** Minimal RFC-style CSV parse for bulk roster import (no dependency). */
+
+const ROSTER_REQUIRED_HEADER = "firstName";
+
+export function detectRosterCsvLoadError(
+  text: string,
+  _fileName?: string,
+): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return "File is empty.";
+  if (trimmed.startsWith("PK")) {
+    return "This still looks like a raw Excel file. Try choosing the file again.";
+  }
+  const controlCount = (trimmed.slice(0, 4000).match(/[\x00-\x08\x0E-\x1F]/g) ?? [])
+    .length;
+  if (controlCount > 3) {
+    return "File does not look like plain-text CSV. Export from Excel as CSV UTF-8, not .xlsx.";
+  }
+  const { headers } = parseCsv(trimmed);
+  if (headers.length === 0) return "No header row found.";
+  if (!headers.includes(ROSTER_REQUIRED_HEADER)) {
+    const preview = headers.filter(Boolean).slice(0, 6).join(", ");
+    return `Missing required column "${ROSTER_REQUIRED_HEADER}". Headers seen: ${preview || "(unreadable)"}. Use a .csv export, not .xlsx.`;
+  }
+  return null;
+}
+
 export function parseCsv(text: string): {
   headers: string[];
   rows: Record<string, string>[];

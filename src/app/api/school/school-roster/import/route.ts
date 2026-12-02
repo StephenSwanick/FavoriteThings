@@ -6,6 +6,7 @@ import {
   parseSchoolRosterRecord,
   type SchoolRosterInput,
 } from "@/lib/parse-school-roster-input";
+import { ensureGradeLevelCatalog } from "@/lib/grade-level-catalog";
 import { resolveSchoolAdminScope } from "@/lib/school-admin-auth";
 import { School } from "@/models/School";
 
@@ -55,7 +56,10 @@ export async function POST(request: Request) {
   }
 
   await connectDb();
-  const school = await School.findById(authResult.schoolId);
+  const [school, platformLevels] = await Promise.all([
+    School.findById(authResult.schoolId),
+    ensureGradeLevelCatalog(),
+  ]);
   if (!school) {
     return NextResponse.json({ error: "School not found" }, { status: 404 });
   }
@@ -64,7 +68,9 @@ export async function POST(request: Request) {
   const toCreate: SchoolRosterInput[] = [];
 
   for (let i = 0; i < rows.length; i++) {
-    const parsed = parseSchoolRosterRecord(school, rows[i]!);
+    const parsed = parseSchoolRosterRecord(school, rows[i]!, {
+      platformGradeLevels: platformLevels,
+    });
     if (!parsed.ok) {
       errors.push({ row: i + 1, error: parsed.error });
       continue;

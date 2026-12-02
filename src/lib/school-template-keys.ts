@@ -1,3 +1,4 @@
+import { normalizeCustomGradeKey } from "@/lib/grade-catalog-types";
 import type { IPlatformGradeLevel } from "@/lib/grade-catalog-types";
 import type { ISchoolFavoritesTemplate } from "@/lib/favorite-field-types";
 import type { ISchoolGradesTemplate } from "@/lib/grade-catalog-types";
@@ -50,16 +51,69 @@ export function effectiveFavoriteFieldKeySet(
   return keys;
 }
 
-export function filterGradeCatalogKeys(
-  raw: string[],
+function normalizeGradeTokenFromSpreadsheet(token: string): string {
+  const t = token.trim();
+  if (/^\d+(\.0+)?$/.test(t)) return String(parseInt(t, 10));
+  return t;
+}
+
+function resolveOneGradeCatalogToken(
+  rawToken: string,
   allowed: Set<string>,
-): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const k of raw.map((s) => s.trim()).filter(Boolean)) {
-    if (!allowed.has(k) || seen.has(k)) continue;
-    seen.add(k);
-    out.push(k);
+  template: ISchoolGradesTemplate,
+  platformLabels: Map<string, string>,
+): string | null {
+  const token = normalizeGradeTokenFromSpreadsheet(rawToken);
+  if (allowed.has(token)) return token;
+
+  const customKey = normalizeCustomGradeKey(token);
+  if (allowed.has(customKey)) return customKey;
+
+  const lower = token.toLowerCase();
+  for (const g of template.customGrades) {
+    if (allowed.has(g.key) && g.label.toLowerCase() === lower) return g.key;
+    if (allowed.has(g.key) && g.key.toLowerCase() === lower) return g.key;
   }
-  return out;
+
+  for (const k of template.enabledPlatformGradeKeys) {
+    if (!allowed.has(k)) continue;
+    if (k === token) return k;
+    const label = platformLabels.get(k);
+    if (label?.toLowerCase() === lower) return k;
+  }
+
+  return null;
+}
+
+/** Map spreadsheet cells (5, Admin, custom.admin) → enabled catalog keys. */
+export function resolveGradeCatalogKeys(
+  raw: string[],
+  school: Pick<ISchool, "gradesTemplate">,
+  platformLevels: IPlatformGradeLevel[] = [],
+): { keys: string[]; rejected: string[] } {
+  const allowed = effectiveGradeKeySet(school);
+  const template = effectiveGradesTemplate(school);
+  const platformLabels = new Map(platformLevels.map((l) => [l.key, l.label]));
+  const seen = new Set<string>();
+  const keys: string[] = [];
+  const rejected: string[] = [];
+
+  for (const rawToken of raw.map((s) => s.trim()).filter(Boolean)) {
+    const resolved = resolveOneGradeCatalogToken(
+      rawToken,
+      allowed,
+      template,
+      platformLabels,
+    );
+    if (!resolved) {
+      rejected.push(rawToken);
+      continue;
+    }
+    if (!seen.has(resolved)) {
+      seen.add(resolved);
+      keys.push(resolved);
+    }
+  }
+
+  return { keys, rejected };
 }

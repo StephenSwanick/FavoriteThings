@@ -113,7 +113,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "School not found" }, { status: 404 });
   }
 
-  const parsed = parseSchoolRosterRecord(school, raw);
+  const platformLevels = await ensureGradeLevelCatalog();
+  const parsed = parseSchoolRosterRecord(school, raw, {
+    platformGradeLevels: platformLevels,
+  });
   if (!parsed.ok) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }

@@ -82,7 +82,7 @@ export function validatePlacement(
 ): string | null {
   if (schoolWide) return null;
   if (gradeCatalogKeys.length === 0) {
-    return "select at least one grade team or mark school-wide";
+    return "select at least one grade team, or set All with no grade teams";
   }
   return null;
 }

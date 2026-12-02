@@ -1,6 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { detectRosterCsvLoadError, parseCsv } from "@/lib/parse-csv";
+import {
+  excelWorkbookToCsv,
+  isExcelRosterFileName,
+} from "@/lib/read-roster-spreadsheet";
 import { RECIPIENT_TYPES } from "@/lib/school-roster-types";
 import type { SerializedSchoolRoster } from "@/lib/parse-school-roster-input";
 
@@ -112,7 +117,10 @@ export function SchoolAdminSchoolRosterPanel({
   const [message, setMessage] = useState<string>();
   const [pending, setPending] = useState(false);
   const [importText, setImportText] = useState("");
+  const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [importRowCount, setImportRowCount] = useState<number | null>(null);
   const [importResult, setImportResult] = useState<string>();
+  const csvFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!schoolId && schools.length > 0) setSchoolId(schools[0].id);
@@ -304,15 +312,81 @@ export function SchoolAdminSchoolRosterPanel({
     } else {
       setImportResult(undefined);
     }
-    setImportText("");
+    clearImportSelection();
     await load();
+  }
+
+  function applyImportText(text: string, source?: string) {
+    const trimmed = text.trim();
+    setImportResult(undefined);
+    if (!trimmed) {
+      setImportText("");
+      setImportFileName(null);
+      setImportRowCount(null);
+      return;
+    }
+    const loadError = detectRosterCsvLoadError(text, source);
+    if (loadError) {
+      setError(loadError);
+      setImportText("");
+      setImportFileName(source ?? null);
+      setImportRowCount(null);
+      if (csvFileInputRef.current) csvFileInputRef.current.value = "";
+      return;
+    }
+    setError(undefined);
+    setImportText(text);
+    if (source) {
+      setImportFileName(source);
+    } else if (!trimmed) {
+      setImportFileName(null);
+    }
+    const { headers, rows } = parseCsv(text);
+    setImportRowCount(headers.length ? rows.length : null);
+  }
+
+  function clearImportSelection() {
+    setImportText("");
+    setImportFileName(null);
+    setImportRowCount(null);
+    setImportResult(undefined);
+    if (csvFileInputRef.current) csvFileInputRef.current.value = "";
   }
 
   function onCsvFile(file: File | null) {
     if (!file) return;
+    if (isExcelRosterFileName(file.name)) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const buffer = reader.result;
+          if (!(buffer instanceof ArrayBuffer)) {
+            setError("Could not read that Excel file.");
+            return;
+          }
+          const csv = excelWorkbookToCsv(buffer);
+          applyImportText(csv, file.name);
+        } catch (err) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : "Could not read that Excel file.";
+          setError(message);
+          if (csvFileInputRef.current) csvFileInputRef.current.value = "";
+        }
+      };
+      reader.onerror = () => {
+        setError("Could not read that file.");
+      };
+      reader.readAsArrayBuffer(file);
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
-      setImportText(String(reader.result ?? ""));
+      applyImportText(String(reader.result ?? ""), file.name);
+    };
+    reader.onerror = () => {
+      setError("Could not read that file.");
     };
     reader.readAsText(file);
   }
@@ -369,48 +443,45 @@ export function SchoolAdminSchoolRosterPanel({
           entries.map((e) => (
             <li
               key={e.id}
-              className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex items-center gap-2 px-3 py-2"
             >
-              <div>
-                <p className="font-medium">
-                  {e.firstName} {e.lastName}{" "}
-                  {e.status === "inactive" ? (
-                    <span className="text-muted-foreground">(inactive)</span>
-                  ) : null}
-                </p>
-                <p className="text-muted-foreground">
-                  {e.recipientType} · birthday {e.birthMonth}/{e.birthDay}
+              <p className="min-w-0 flex-1 truncate leading-snug">
+                <span className="font-medium text-foreground">
+                  {e.firstName} {e.lastName}
+                  {e.status === "inactive" ? " (inactive)" : ""}
+                </span>
+                <span className="text-muted-foreground">
+                  {" · "}
+                  {e.recipientType}
+                  {" · "}
+                  {e.birthMonth}/{e.birthDay}
                   {e.birthYear ? `/${e.birthYear}` : ""}
                   {e.schoolWide
-                    ? " · school-wide"
+                    ? " · all"
                     : e.gradeCatalogKeys.length
                       ? ` · ${e.gradeCatalogKeys.join(", ")}`
                       : ""}
-                  {e.linkStatus !== "unlinked"
-                    ? ` · ${e.linkStatus}`
-                    : ""}
-                </p>
-              </div>
-              <div className="flex gap-2">
+                  {e.linkStatus !== "unlinked" ? ` · ${e.linkStatus}` : ""}
+                </span>
+              </p>
+              <button
+                type="button"
+                className="shrink-0 rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/40"
+                onClick={() => openEdit(e)}
+              >
+                Edit
+              </button>
+              {e.status === "active" ? (
                 <button
                   type="button"
-                  className="btn-secondary"
-                  onClick={() => openEdit(e)}
+                  className="shrink-0 text-xs text-red-700 underline-offset-2 hover:underline"
+                  onClick={() =>
+                    void deactivate(e.id, `${e.firstName} ${e.lastName}`)
+                  }
                 >
-                  Edit
+                  Deactivate
                 </button>
-                {e.status === "active" ? (
-                  <button
-                    type="button"
-                    className="text-sm text-red-700 underline-offset-2 hover:underline"
-                    onClick={() =>
-                      void deactivate(e.id, `${e.firstName} ${e.lastName}`)
-                    }
-                  >
-                    Deactivate
-                  </button>
-                ) : null}
-              </div>
+              ) : null}
             </li>
           ))
         )}
@@ -493,7 +564,7 @@ export function SchoolAdminSchoolRosterPanel({
                 )
               }
             />
-            School-wide (no grade teams)
+            All (no grade teams)
           </label>
           {!form.schoolWide ? (
             <div className="space-y-2">
@@ -618,13 +689,15 @@ export function SchoolAdminSchoolRosterPanel({
       ) : null}
 
       <div className="space-y-3 rounded-lg border border-dashed border-border p-4">
-        <h3 className="text-sm font-semibold">Bulk import (CSV / spreadsheet)</h3>
+        <h3 className="text-sm font-semibold">Bulk import (CSV / Excel)</h3>
         <p className="text-sm leading-snug text-muted-foreground">
-          Export from Excel as CSV. Column{" "}
+          Upload <span className={inlineKeyClass}>.csv</span> or{" "}
+          <span className={inlineKeyClass}>.xlsx</span> (first sheet). Column{" "}
           <span className={inlineKeyClass}>gradeCatalogKeys</span> uses{" "}
           <span className={inlineKeyClass}>|</span> between keys (e.g.{" "}
-          <span className={inlineKeyClass}>3|4</span>). Other headers matching
-          favorite field keys are saved as answers.
+          <span className={inlineKeyClass}>3|4</span>, or the custom
+          label <span className={inlineKeyClass}>Admin</span> →{" "}
+          <span className={inlineKeyClass}>custom.admin</span>).
         </p>
         <button
           type="button"
@@ -633,18 +706,54 @@ export function SchoolAdminSchoolRosterPanel({
         >
           Download CSV template
         </button>
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          className="block text-sm"
-          onChange={(e) => onCsvFile(e.target.files?.[0] ?? null)}
-        />
-        <textarea
-          className={`${fieldClass} min-h-32 font-mono text-sm`}
-          placeholder="Paste CSV here…"
-          value={importText}
-          onChange={(e) => setImportText(e.target.value)}
-        />
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={csvFileInputRef}
+              id="sa-roster-csv-file"
+              type="file"
+              accept=".csv,.xlsx,.xls,.xlsm,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              className="sr-only"
+              onChange={(e) => onCsvFile(e.target.files?.[0] ?? null)}
+            />
+            <label
+              htmlFor="sa-roster-csv-file"
+              className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted/40"
+            >
+              Choose CSV or Excel file
+            </label>
+            {importFileName ? (
+              <span className="text-xs text-muted-foreground">
+                {importFileName}
+                {importRowCount != null ? ` · ${importRowCount} data row(s)` : ""}
+              </span>
+            ) : (
+              <span className="text-xs text-muted-foreground">
+                .csv or .xlsx — we read the first worksheet
+              </span>
+            )}
+            {importText.trim() ? (
+              <button
+                type="button"
+                className="text-xs font-medium text-muted-foreground underline-offset-2 hover:underline"
+                onClick={clearImportSelection}
+              >
+                Clear
+              </button>
+            ) : null}
+          </div>
+          <label htmlFor="sa-roster-csv-preview" className="text-xs font-medium">
+            Preview (edit if needed)
+          </label>
+          <textarea
+            id="sa-roster-csv-preview"
+            className={`${fieldClass} min-h-32 font-mono text-xs`}
+            placeholder="Choose a file above, or paste CSV text here…"
+            value={importText}
+            onChange={(e) => applyImportText(e.target.value)}
+            spellCheck={false}
+          />
+        </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"

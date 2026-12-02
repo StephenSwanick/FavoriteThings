@@ -133,14 +133,31 @@ Clerk redirect URLs on local (2026-11-30): `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `SI
 
 ### Next build
 
-- [ ] **`schoolRoster` CRUD** (School Admin, unlinked only) per `DISCUSSION.md`
+- [x] **`schoolRoster` CRUD** — completed Session 6
+
+---
+
+## Session 6 — School roster + import (2026-12-02, local)
+
+### Done
+
+- [x] **`schools.schoolRoster[]`** — embedded on school (not separate collection); CRUD, soft deactivate.
+- [x] School Admin UI: roster above templates; compact list; **All** label for `schoolWide`.
+- [x] Bulk import: **`.csv` and `.xlsx`** (SheetJS); file picker + preview; dry-run check.
+- [x] Import helpers: custom grade **labels** → keys (`Admin` → `custom.admin`); recipient type aliases.
+- [x] Dashboard polish: roles in header **(i)** tooltip; smaller typography (prior commit in branch).
+- [x] Verified Cannon import (7 roster rows) in dev.
+
+### Next build
+
+- [ ] Coordinators → link/claim → `userProfile`
 
 ---
 
 ## Not done yet
 
 - [ ] **Vercel Production:** `MONGODB_URI`, `FT_ADMIN_EMAIL`, Clerk redirect env vars; smoke `/dashboard`
-- [ ] School Admin **`schoolRoster`**, coordinators, link/claim — still to build
+- [ ] Coordinators, link/claim, `userProfile` — still to build
 - [ ] Stripe Connect, parent board, public grade board
 - [ ] Clerk Production + custom domain (when user wants off `accounts.dev` / `pk_test` on prod URL)
 - [ ] Open product decisions in `DISCUSSION.md` (Connect per coordinator vs school, etc.)

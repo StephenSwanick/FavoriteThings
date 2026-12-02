@@ -294,13 +294,21 @@ On **`userProfile`:** optional `linkedSchoolRosters: [{ schoolId, schoolRosterId
 
 On **unlink:** clear link fields on the roster; **retain** both documents’ data (no cascade delete). School Admin may edit roster favorites again; user keeps `userProfile`.
 
-### `schoolRoster` fields — Step 1 (next build)
+### `schoolRoster` fields — implemented 2026-12-02
 
-**Required:** `schoolId`, `firstName`, `lastName`, `birthMonth` (1–12), `birthDay` (1–31), `recipientType` (`teacher` \| `aide` \| `bus` \| `office` \| `other`), placement rule: `schoolWide: true` **or** `gradeCatalogKeys[]` non-empty (keys validated against `schools.gradesTemplate`).
+**Storage:** `schools.schoolRoster[]` (embedded subdocs with their own `_id`).
 
-**Optional:** `birthYear`, `workEmail`, `giftEmail`, `locationLabel`, `schoolRoster.favoriteAnswers` (only keys enabled on school template), link fields above, `status` (`active` \| `inactive`).
+**Required:** `firstName`, `lastName`, `birthMonth` (1–12), `birthDay` (1–31), `recipientType` (`teacher` \| `aide` \| `bus` \| `office` \| `other`; import aliases `admin`→`office`, `driver`→`bus`), placement: `schoolWide: true` **or** `gradeCatalogKeys[]` non-empty (validated against `schools.gradesTemplate`).
 
-Display name in UI: `firstName` + `lastName` unless a later optional `displayName` is added.
+**Optional:** `birthYear`, `workEmail`, `giftEmail`, `locationLabel`, `favoriteAnswers` (enabled template keys only), `status` (`active` \| `inactive`). Link fields (`linkStatus`, `linkedProfileId`, `clerkUserId`) default **unlinked**.
+
+**UI:** placement flag labeled **All** (field remains `schoolWide` in Mongo/CSV).
+
+**Bulk import (School Admin):** `.csv` or `.xlsx` (first sheet); dry-run **Check rows**; partial import with per-row errors. `gradeCatalogKeys` accepts catalog keys (`5`, `custom.admin`) or **custom grade labels** (e.g. `Admin` → `custom.admin`). Favorite columns = template field keys; select options **not** validated on import yet.
+
+APIs: `GET/POST /api/school/school-roster`, `PATCH/DELETE …/[id]`, `POST …/import`.
+
+Display name in UI: `firstName` + `lastName`.
 
 ### `userProfile` fields — later
 
@@ -316,13 +324,13 @@ Created on first Clerk sign-in when that feature ships: `clerkUserId` (unique), 
 
 | # | Area | What School Admin does | Data / UI (conceptual) |
 |---|------|------------------------|-------------------------|
-| 1 | **School staff roster** | Create/manage **`schoolRoster`** rows (teachers, paras, bus, office, etc.). Assign **`gradeCatalogKeys`** or **school-wide**. Optional pre-fill favorites; link to **`userProfile`** later. | `schools.schoolRoster[]` |
+| 1 | **School staff roster** | Create/manage **`schoolRoster`** rows; manual add, **CSV/Excel import**, deactivate. Assign **`gradeCatalogKeys`** or **All** (`schoolWide`). Optional pre-fill favorites; link to **`userProfile`** later. | `schools.schoolRoster[]` |
 | 2 | **Favorites template** | Define **what** each recipient is asked to fill out: which fields, required vs optional, labels/help. Platform ships defaults; school toggles and light customization. **Recipients edit values**, not the schema. | Per-school template doc (v1: one school-wide template; v2: optional per `recipientType`) |
 | 3 | **Coordinators** | Invite users, set `coordinator: true` on `schoolAccess` for **this school**, attach **`gradeCatalogKeys`** (same keys as grades template). | `users.schoolAccess` — migrate from legacy `gradeIds` when built |
 | 4 | **Grades / teams** | Enable platform grade keys (PK–12) plus school-only `custom.*` groups (bus, admin, etc.)—same pattern as favorites template. | `schools.gradesTemplate` + `admin.gradeLevels` |
 | 5 | **School settings (light)** | Timezone (on school record), **join code policy** for parents (`open` \| `codeForParents` \| `inviteOnly`), branding later (`logoUrl`, `primaryColor`). | `schools` |
 | 6 | **Parent access policy** | School-wide rules: code required vs open browse, email before pay (when Stripe exists). Coordinators run events inside these rules. | `joinCodePolicy` + flags |
-| 7 | **Roster hygiene** | Bulk import (CSV later), deactivate leavers, dedupe — **master data**; not coordinator checklist work. | Admin tools |
+| 7 | **Roster hygiene** | Bulk import (CSV/Excel v1), deactivate leavers; dedupe/CSV round-trip **later**. | `schools.schoolRoster[]` |
 
 ### Explicitly *not* School Admin (coordinator owns)
 
@@ -343,9 +351,11 @@ Created on first Clerk sign-in when that feature ships: `clerkUserId` (unique), 
 
 ### Build order (when implementing)
 
-**Done:** favorites template, grades template (`schools.gradesTemplate` + `admin.gradeLevels`).
+**Done:** favorites template, grades template, **`schoolRoster`** on school doc (manual + bulk import, unlinked only).
 
-**Next:** **`schoolRoster` CRUD** (unlinked only) → coordinators (`gradeCatalogKeys`) → link / claim → linked user edit of `schoolRoster.favoriteAnswers` → `userProfile` for sign-in and personal favorites.
+**Next:** coordinators (`gradeCatalogKeys` on `schoolAccess`) → link / claim → linked user edit of `schoolRoster.favoriteAnswers` → `userProfile` for sign-in and personal favorites.
+
+**Import hardening (optional):** validate single-select favorites on import; warn when unknown grade keys are dropped.
 
 ### Open design choice
 

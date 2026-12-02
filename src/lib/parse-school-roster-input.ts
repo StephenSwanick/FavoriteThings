@@ -11,10 +11,10 @@ import {
   type RecipientType,
   type SchoolRosterStatus,
 } from "@/lib/school-roster-types";
+import type { IPlatformGradeLevel } from "@/lib/grade-catalog-types";
 import {
   effectiveFavoriteFieldKeySet,
-  effectiveGradeKeySet,
-  filterGradeCatalogKeys,
+  resolveGradeCatalogKeys,
 } from "@/lib/school-template-keys";
 import type { ISchool } from "@/models/School";
 
@@ -56,7 +56,11 @@ function parseMonthDayYear(
 export function parseSchoolRosterRecord(
   school: Pick<ISchool, "gradesTemplate" | "favoritesTemplate">,
   raw: Record<string, unknown>,
-  opts?: { allowFavoriteAnswers?: boolean; linked?: boolean },
+  opts?: {
+    allowFavoriteAnswers?: boolean;
+    linked?: boolean;
+    platformGradeLevels?: IPlatformGradeLevel[];
+  },
 ): ParseRosterResult {
   const firstName = String(raw.firstName ?? "").trim();
   const lastName = String(raw.lastName ?? "").trim();
@@ -72,11 +76,17 @@ export function parseSchoolRosterRecord(
     return { ok: false, error: birthParsed };
   }
 
+  const RECIPIENT_ALIASES: Record<string, RecipientType> = {
+    admin: "office",
+    driver: "bus",
+    "bus driver": "bus",
+  };
   const typeRaw = String(raw.recipientType ?? "").trim().toLowerCase();
-  if (!isRecipientType(typeRaw)) {
+  const recipientType = RECIPIENT_ALIASES[typeRaw] ?? typeRaw;
+  if (!isRecipientType(recipientType)) {
     return {
       ok: false,
-      error: `recipientType must be one of: teacher, aide, bus, office, other`,
+      error: `recipientType must be one of: teacher, aide, bus, office, other (aliases: admin→office, driver→bus)`,
     };
   }
 
@@ -89,8 +99,17 @@ export function parseSchoolRosterRecord(
     ? raw.gradeCatalogKeys.map(String)
     : parseGradeCatalogKeysCell(String(raw.gradeCatalogKeys ?? ""));
 
-  const allowedGrades = effectiveGradeKeySet(school);
-  const gradeCatalogKeys = filterGradeCatalogKeys(gradeKeysRaw, allowedGrades);
+  const { keys: gradeCatalogKeys, rejected } = resolveGradeCatalogKeys(
+    gradeKeysRaw,
+    school,
+    opts?.platformGradeLevels ?? [],
+  );
+  if (rejected.length > 0) {
+    return {
+      ok: false,
+      error: `gradeCatalogKeys not recognized or not enabled: ${rejected.join(", ")}. Use a key (5, custom.admin) or the custom label (Admin).`,
+    };
+  }
   if (gradeKeysRaw.length > 0 && gradeCatalogKeys.length === 0) {
     return { ok: false, error: "gradeCatalogKeys: no valid keys for this school" };
   }
@@ -143,7 +162,7 @@ export function parseSchoolRosterRecord(
       firstName,
       lastName,
       ...birthParsed,
-      recipientType: typeRaw,
+      recipientType,
       schoolWide,
       gradeCatalogKeys: schoolWide ? [] : gradeCatalogKeys,
       workEmail,
