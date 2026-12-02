@@ -4,12 +4,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { detectRosterCsvLoadError, parseCsv } from "@/lib/parse-csv";
 import {
   excelWorkbookToCsv,
+  excelWorkbookToRows,
   isExcelRosterFileName,
 } from "@/lib/read-roster-spreadsheet";
 import { RECIPIENT_TYPES } from "@/lib/school-roster-types";
 import type { SerializedSchoolRoster } from "@/lib/parse-school-roster-input";
 
-import { fieldClass, inlineKeyClass } from "./dashboard-ui";
+import {
+  apiErrorMessage,
+  fieldClass,
+  inlineKeyClass,
+  readApiJson,
+} from "./dashboard-ui";
 
 type SchoolOption = { id: string; name: string; slug: string };
 
@@ -117,6 +123,9 @@ export function SchoolAdminSchoolRosterPanel({
   const [importFileName, setImportFileName] = useState<string | null>(null);
   const [importRowCount, setImportRowCount] = useState<number | null>(null);
   const [importResult, setImportResult] = useState<string>();
+  const [importRows, setImportRows] = useState<Record<string, unknown>[] | null>(
+    null,
+  );
   const csvFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -128,19 +137,19 @@ export function SchoolAdminSchoolRosterPanel({
     const q = new URLSearchParams({ schoolId });
     if (showInactive) q.set("includeInactive", "1");
     const res = await fetch(`/api/school/school-roster?${q}`);
+    const data = await readApiJson<{
+      entries?: SerializedSchoolRoster[];
+      gradeOptions?: GradeOption[];
+      favoriteFields?: FavoriteField[];
+      error?: string;
+    }>(res);
     if (!res.ok) {
-      const data = (await res.json()) as { error?: string };
-      setError(data.error ?? "Could not load roster");
+      setError(apiErrorMessage(res, data, "Could not load roster"));
       return;
     }
-    const data = (await res.json()) as {
-      entries: SerializedSchoolRoster[];
-      gradeOptions: GradeOption[];
-      favoriteFields: FavoriteField[];
-    };
-    setEntries(data.entries);
-    setGradeOptions(data.gradeOptions);
-    setFavoriteFields(data.favoriteFields);
+    setEntries(data?.entries ?? []);
+    setGradeOptions(data?.gradeOptions ?? []);
+    setFavoriteFields(data?.favoriteFields ?? []);
     setError(undefined);
   }, [schoolId, showInactive]);
 
@@ -226,10 +235,10 @@ export function SchoolAdminSchoolRosterPanel({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const data = (await res.json()) as { error?: string; database?: string };
+    const data = await readApiJson<{ error?: string; database?: string }>(res);
     setPending(false);
     if (!res.ok) {
-      setError(data.error ?? "Save failed");
+      setError(apiErrorMessage(res, data, "Save failed"));
       return;
     }
     setMessage(
@@ -249,9 +258,9 @@ export function SchoolAdminSchoolRosterPanel({
       `/api/school/school-roster/${id}?schoolId=${encodeURIComponent(schoolId)}`,
       { method: "DELETE" },
     );
-    const data = (await res.json()) as { error?: string };
+    const data = await readApiJson<{ error?: string }>(res);
     if (!res.ok) {
-      setError(data.error ?? "Could not deactivate");
+      setError(apiErrorMessage(res, data, "Could not deactivate"));
       return;
     }
     await load();
@@ -270,17 +279,21 @@ export function SchoolAdminSchoolRosterPanel({
     const res = await fetch("/api/school/school-roster/import", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ schoolId, csv: importText, dryRun: true }),
+      body: JSON.stringify({
+        schoolId,
+        ...(importRows?.length ? { rows: importRows } : { csv: importText }),
+        dryRun: true,
+      }),
     });
-    const data = (await res.json()) as {
+    const data = await readApiJson<{
       error?: string;
       validCount?: number;
       errorCount?: number;
       errors?: { row: number; error: string }[];
-    };
+    }>(res);
     setPending(false);
     if (!res.ok) {
-      setError(data.error ?? "Import check failed");
+      setError(apiErrorMessage(res, data, "Import check failed"));
       return;
     }
     const lines = [
@@ -301,18 +314,21 @@ export function SchoolAdminSchoolRosterPanel({
     const res = await fetch("/api/school/school-roster/import", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ schoolId, csv: importText }),
+      body: JSON.stringify({
+        schoolId,
+        ...(importRows?.length ? { rows: importRows } : { csv: importText }),
+      }),
     });
-    const data = (await res.json()) as {
+    const data = await readApiJson<{
       error?: string;
       createdCount?: number;
       errorCount?: number;
       errors?: { row: number; error: string }[];
       database?: string;
-    };
+    }>(res);
     setPending(false);
     if (!res.ok) {
-      setError(data.error ?? "Import failed");
+      setError(apiErrorMessage(res, data, "Import failed"));
       return;
     }
     setMessage(
@@ -337,6 +353,7 @@ export function SchoolAdminSchoolRosterPanel({
       setImportText("");
       setImportFileName(null);
       setImportRowCount(null);
+      setImportRows(null);
       return;
     }
     const loadError = detectRosterCsvLoadError(text, source);
@@ -345,10 +362,12 @@ export function SchoolAdminSchoolRosterPanel({
       setImportText("");
       setImportFileName(source ?? null);
       setImportRowCount(null);
+      setImportRows(null);
       if (csvFileInputRef.current) csvFileInputRef.current.value = "";
       return;
     }
     setError(undefined);
+    setImportRows(null);
     setImportText(text);
     if (source) {
       setImportFileName(source);
@@ -363,6 +382,7 @@ export function SchoolAdminSchoolRosterPanel({
     setImportText("");
     setImportFileName(null);
     setImportRowCount(null);
+    setImportRows(null);
     setImportResult(undefined);
     if (csvFileInputRef.current) csvFileInputRef.current.value = "";
   }
@@ -378,8 +398,11 @@ export function SchoolAdminSchoolRosterPanel({
             setError("Could not read that Excel file.");
             return;
           }
+          const rows = excelWorkbookToRows(buffer);
           const csv = excelWorkbookToCsv(buffer);
           applyImportText(csv, file.name);
+          setImportRows(rows);
+          setImportRowCount(rows.length);
         } catch (err) {
           const message =
             err instanceof Error

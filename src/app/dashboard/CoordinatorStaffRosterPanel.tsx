@@ -30,7 +30,7 @@ const BIRTH_MONTHS = [
 export function CoordinatorStaffRosterPanel({
   schools,
   onCreateTask,
-  defaultSectionOpen = true,
+  defaultSectionOpen = false,
 }: {
   schools: SchoolOption[];
   onCreateTask?: (payload: {

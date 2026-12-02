@@ -28,14 +28,14 @@ export function CoordinatorTasksPanel({
   schools,
   pendingSelection,
   onClearPending,
-  sectionOpen,
-  onSectionOpenChange,
+  createSectionOpen,
+  onCreateSectionOpenChange,
 }: {
   schools: SchoolOption[];
   pendingSelection: PendingTaskSelection | null;
   onClearPending: () => void;
-  sectionOpen?: boolean;
-  onSectionOpenChange?: (open: boolean) => void;
+  createSectionOpen?: boolean;
+  onCreateSectionOpenChange?: (open: boolean) => void;
 }) {
   const [schoolId, setSchoolId] = useState("");
   const [tasks, setTasks] = useState<SerializedSchoolTask[]>([]);
@@ -58,9 +58,9 @@ export function CoordinatorTasksPanel({
   useEffect(() => {
     if (pendingSelection?.schoolId) {
       setSchoolId(pendingSelection.schoolId);
-      onSectionOpenChange?.(true);
+      onCreateSectionOpenChange?.(true);
     }
-  }, [pendingSelection, onSectionOpenChange]);
+  }, [pendingSelection, onCreateSectionOpenChange]);
 
   const load = useCallback(async () => {
     if (!schoolId) return;
@@ -322,138 +322,137 @@ export function CoordinatorTasksPanel({
 
   const schoolName = schools.find((s) => s.id === schoolId)?.name;
 
+  const schoolPicker =
+    schools.length > 1 ? (
+      <div className="space-y-2">
+        <label htmlFor="coord-tasks-school" className="text-sm font-medium">
+          School
+        </label>
+        <select
+          id="coord-tasks-school"
+          className={fieldClass}
+          value={schoolId}
+          onChange={(e) => setSchoolId(e.target.value)}
+        >
+          {schools.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </div>
+    ) : null;
+
   return (
     <>
-    <CollapsibleSection
-      title="Tasks"
-      open={sectionOpen}
-      onOpenChange={onSectionOpenChange}
-    >
-      {schools.length > 1 ? (
-        <div className="space-y-2">
-          <label htmlFor="coord-tasks-school" className="text-sm font-medium">
-            School
-          </label>
-          <select
-            id="coord-tasks-school"
-            className={fieldClass}
-            value={schoolId}
-            onChange={(e) => setSchoolId(e.target.value)}
-          >
-            {schools.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : null}
-
-      {schoolId ? (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={btnSecondaryClass}
-            onClick={() => setBulkModalOpen(true)}
-          >
-            Bulk create (by birth month)
-          </button>
-        </div>
-      ) : null}
-
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
-      {message ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          {message}
-        </p>
-      ) : null}
-
-      {pendingSelection && selectionCount > 0 ? (
-        <form
-          onSubmit={onCreate}
-          className="space-y-3 rounded-lg border border-dashed border-border p-3"
+      <div className="space-y-4">
+        {error ? <p className="text-sm text-red-700">{error}</p> : null}
+        <CollapsibleSection
+          title="Create bulk task"
+          open={createSectionOpen}
+          onOpenChange={onCreateSectionOpenChange}
         >
-          <p className="text-sm font-medium">
-            New task · {selectionCount} staff selected
-          </p>
-          <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={useCustom}
-              onChange={(e) => setUseCustom(e.target.checked)}
-            />
-            Custom title
-          </label>
-          {useCustom ? (
-            <input
-              className={fieldClass}
-              placeholder="Task title"
-              value={customTitle}
-              onChange={(e) => setCustomTitle(e.target.value)}
-              required
-            />
-          ) : (
-            <select
-              className={fieldClass}
-              value={templateKey}
-              onChange={(e) => setTemplateKey(e.target.value)}
-            >
-              {templates.map((t) => (
-                <option key={t.key} value={t.key}>
-                  {t.title}
-                </option>
-              ))}
-            </select>
-          )}
-          {inviteOptions.length > 0 ? (
-            <fieldset className="space-y-1 text-sm">
-              <legend className="font-medium">Invite coordinators</legend>
-              {inviteOptions.map((opt) => (
-                <label
-                  key={opt.clerkUserId}
-                  className="flex cursor-pointer items-center gap-2"
-                >
-                  <input
-                    type="checkbox"
-                    checked={inviteIds.has(opt.clerkUserId)}
-                    onChange={(e) => {
-                      setInviteIds((prev) => {
-                        const next = new Set(prev);
-                        if (e.target.checked) next.add(opt.clerkUserId);
-                        else next.delete(opt.clerkUserId);
-                        return next;
-                      });
-                    }}
-                  />
-                  {opt.name}
-                </label>
-              ))}
-            </fieldset>
-          ) : null}
-          <section className="flex flex-wrap gap-2">
-            <button
-              type="submit"
-              disabled={pending || selectionCount === 0}
-              className="btn-primary !w-auto disabled:opacity-50"
-            >
-              Create task
-            </button>
+          {schoolPicker}
+          {schoolId ? (
             <button
               type="button"
-              className={btnSecondaryClass}
-              onClick={() => onClearPending()}
+              className="btn-primary !w-auto"
+              onClick={() => setBulkModalOpen(true)}
             >
-              Cancel
+              Bulk create (by birth month)
             </button>
-          </section>
-        </form>
-      ) : null}
+          ) : null}
+          {message ? (
+            <p className="text-muted-foreground" role="status">
+              {message}
+            </p>
+          ) : null}
 
-      <div className="space-y-3 pt-2">
-        <div className="space-y-2">
-          <p className="text-sm font-semibold">In progress</p>
+          {pendingSelection && selectionCount > 0 ? (
+            <form
+              onSubmit={onCreate}
+              className="space-y-3 rounded-lg border border-dashed border-border p-3"
+            >
+              <p className="font-medium">
+                New task · {selectionCount} staff selected
+              </p>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={useCustom}
+                  onChange={(e) => setUseCustom(e.target.checked)}
+                />
+                Custom title
+              </label>
+              {useCustom ? (
+                <input
+                  className={fieldClass}
+                  placeholder="Task title"
+                  value={customTitle}
+                  onChange={(e) => setCustomTitle(e.target.value)}
+                  required
+                />
+              ) : (
+                <select
+                  className={fieldClass}
+                  value={templateKey}
+                  onChange={(e) => setTemplateKey(e.target.value)}
+                >
+                  {templates.map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {inviteOptions.length > 0 ? (
+                <fieldset className="space-y-1">
+                  <legend className="font-medium">Invite coordinators</legend>
+                  {inviteOptions.map((opt) => (
+                    <label
+                      key={opt.clerkUserId}
+                      className="flex cursor-pointer items-center gap-2"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={inviteIds.has(opt.clerkUserId)}
+                        onChange={(e) => {
+                          setInviteIds((prev) => {
+                            const next = new Set(prev);
+                            if (e.target.checked) next.add(opt.clerkUserId);
+                            else next.delete(opt.clerkUserId);
+                            return next;
+                          });
+                        }}
+                      />
+                      {opt.name}
+                    </label>
+                  ))}
+                </fieldset>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  disabled={pending || selectionCount === 0}
+                  className="btn-primary !w-auto disabled:opacity-50"
+                >
+                  Create task
+                </button>
+                <button
+                  type="button"
+                  className={btnSecondaryClass}
+                  onClick={() => onClearPending()}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </CollapsibleSection>
+
+        <CollapsibleSection title={`Tasks — In progress (${active.length})`}>
           {active.length === 0 ? (
-            <p className="text-sm text-muted-foreground">None</p>
+            <p className="text-muted-foreground">None</p>
           ) : (
             <ul className="space-y-2">
               {active.map((t) => (
@@ -461,11 +460,11 @@ export function CoordinatorTasksPanel({
               ))}
             </ul>
           )}
-        </div>
-        <div className="space-y-2">
-          <p className="text-sm font-semibold">Completed</p>
+        </CollapsibleSection>
+
+        <CollapsibleSection title={`Tasks — Completed (${complete.length})`}>
           {complete.length === 0 ? (
-            <p className="text-sm text-muted-foreground">None</p>
+            <p className="text-muted-foreground">None</p>
           ) : (
             <ul className="space-y-2">
               {complete.map((t) => (
@@ -473,9 +472,8 @@ export function CoordinatorTasksPanel({
               ))}
             </ul>
           )}
-        </div>
+        </CollapsibleSection>
       </div>
-    </CollapsibleSection>
 
     <CoordinatorBulkTasksModal
       schoolId={schoolId}

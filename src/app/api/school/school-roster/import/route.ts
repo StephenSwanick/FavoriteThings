@@ -11,6 +11,7 @@ import { resolveSchoolAdminScope } from "@/lib/school-admin-auth";
 import { School } from "@/models/School";
 
 export async function POST(request: Request) {
+  try {
   let body: unknown;
   try {
     body = await request.json();
@@ -111,4 +112,9 @@ export async function POST(request: Request) {
     errorCount: errors.length,
     errors,
   });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Import request failed";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }

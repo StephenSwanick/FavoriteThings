@@ -15,7 +15,7 @@ export function CoordinatorPanel({
 }) {
   const [pendingSelection, setPendingSelection] =
     useState<PendingTaskSelection | null>(null);
-  const [tasksOpen, setTasksOpen] = useState(false);
+  const [createTaskOpen, setCreateTaskOpen] = useState(false);
 
   return (
     <div className="space-y-4">
@@ -34,10 +34,9 @@ export function CoordinatorPanel({
 
       <CoordinatorStaffRosterPanel
         schools={schools}
-        defaultSectionOpen
         onCreateTask={(payload) => {
           setPendingSelection(payload);
-          setTasksOpen(true);
+          setCreateTaskOpen(true);
         }}
       />
 
@@ -45,8 +44,8 @@ export function CoordinatorPanel({
         schools={schools}
         pendingSelection={pendingSelection}
         onClearPending={() => setPendingSelection(null)}
-        sectionOpen={tasksOpen}
-        onSectionOpenChange={setTasksOpen}
+        createSectionOpen={createTaskOpen}
+        onCreateSectionOpenChange={setCreateTaskOpen}
       />
     </div>
   );

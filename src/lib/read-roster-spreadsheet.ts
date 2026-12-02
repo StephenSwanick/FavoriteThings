@@ -19,3 +19,19 @@ export function excelWorkbookToCsv(buffer: ArrayBuffer): string {
   }
   return utils.sheet_to_csv(sheet);
 }
+
+/** First worksheet → row objects (avoids CSV multiline / comma issues). */
+export function excelWorkbookToRows(
+  buffer: ArrayBuffer,
+): Record<string, unknown>[] {
+  const wb = read(buffer, { type: "array" });
+  const sheetName = wb.SheetNames[0];
+  if (!sheetName) {
+    throw new Error("No worksheet found in this file.");
+  }
+  const sheet = wb.Sheets[sheetName];
+  if (!sheet) {
+    throw new Error("Could not read the first worksheet.");
+  }
+  return utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+}
