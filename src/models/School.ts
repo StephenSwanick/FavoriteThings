@@ -9,6 +9,12 @@ import type {
   ISchoolFavoritesTemplate,
   ISchoolFieldOverride,
 } from "@/lib/favorite-field-types";
+import {
+  LINK_STATUSES,
+  RECIPIENT_TYPES,
+  SCHOOL_ROSTER_STATUSES,
+  type ISchoolRosterEntry,
+} from "@/lib/school-roster-types";
 
 export interface ISchool {
   name: string;
@@ -17,6 +23,7 @@ export interface ISchool {
   status: "active" | "disabled";
   favoritesTemplate?: ISchoolFavoritesTemplate;
   gradesTemplate?: ISchoolGradesTemplate;
+  schoolRoster?: ISchoolRosterEntry[];
 }
 
 const selectConfigSchema = new Schema(
@@ -83,6 +90,40 @@ const favoritesTemplateSchema = new Schema<ISchoolFavoritesTemplate>(
   { _id: false },
 );
 
+const schoolRosterEntrySchema = new Schema<ISchoolRosterEntry>(
+  {
+    firstName: { type: String, required: true },
+    lastName: { type: String, required: true },
+    birthMonth: { type: Number, required: true, min: 1, max: 12 },
+    birthDay: { type: Number, required: true, min: 1, max: 31 },
+    birthYear: { type: Number, min: 1900, max: 2100 },
+    recipientType: {
+      type: String,
+      enum: RECIPIENT_TYPES,
+      required: true,
+    },
+    schoolWide: { type: Boolean, default: false },
+    gradeCatalogKeys: { type: [String], default: [] },
+    workEmail: String,
+    giftEmail: String,
+    locationLabel: String,
+    favoriteAnswers: { type: Schema.Types.Mixed, default: {} },
+    linkStatus: {
+      type: String,
+      enum: LINK_STATUSES,
+      default: "unlinked",
+    },
+    linkedProfileId: { type: Schema.Types.ObjectId },
+    clerkUserId: String,
+    status: {
+      type: String,
+      enum: SCHOOL_ROSTER_STATUSES,
+      default: "active",
+    },
+  },
+  { _id: true },
+);
+
 const schoolSchema = new Schema<ISchool>(
   {
     name: { type: String, required: true },
@@ -103,6 +144,10 @@ const schoolSchema = new Schema<ISchool>(
         enabledPlatformGradeKeys: [],
         customGrades: [],
       }),
+    },
+    schoolRoster: {
+      type: [schoolRosterEntrySchema],
+      default: [],
     },
   },
   { timestamps: true },

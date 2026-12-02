@@ -11,12 +11,12 @@ import {
   serializeSchoolRoster,
 } from "@/lib/parse-school-roster-input";
 import { rosterCsvTemplateContent } from "@/lib/parse-csv";
+import { sortedRosterEntries } from "@/lib/school-roster-on-school";
 import {
   effectiveFavoriteFieldKeySet,
   gradeLabelsForSchool,
 } from "@/lib/school-template-keys";
 import { resolveSchoolAdminScope } from "@/lib/school-admin-auth";
-import { SchoolRoster } from "@/models/SchoolRoster";
 import { School } from "@/models/School";
 
 export async function GET(request: Request) {
@@ -76,25 +76,19 @@ export async function GET(request: Request) {
     });
   }
 
-  const query: Record<string, unknown> = { schoolId: authResult.schoolId };
-  if (!includeInactive) query.status = "active";
-
-  const rows = await SchoolRoster.find(query)
-    .sort({ lastName: 1, firstName: 1 })
-    .lean();
+  const schoolId = String(school._id);
+  const rows = sortedRosterEntries(school.schoolRoster, { includeInactive });
 
   return NextResponse.json({
     database: getDataDbName(),
     school: {
-      id: String(school._id),
+      id: schoolId,
       name: school.name,
       slug: school.slug,
     },
     gradeOptions,
     favoriteFields,
-    entries: rows.map((r) =>
-      serializeSchoolRoster(r as Parameters<typeof serializeSchoolRoster>[0]),
-    ),
+    entries: rows.map((r) => serializeSchoolRoster(r, schoolId)),
   });
 }
 
@@ -124,16 +118,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
 
-  const doc = await SchoolRoster.create({
-    schoolId: authResult.schoolId,
+  if (!school.schoolRoster) school.schoolRoster = [];
+  school.schoolRoster.push({
     ...parsed.value,
     linkStatus: "unlinked",
   });
+  school.markModified("schoolRoster");
+  try {
+    await school.save();
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Could not save school roster";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+
+  const schoolId = String(school._id);
+  const created = school.schoolRoster[school.schoolRoster.length - 1]!;
 
   return NextResponse.json({
     database: getDataDbName(),
-    entry: serializeSchoolRoster(
-      doc.toObject() as Parameters<typeof serializeSchoolRoster>[0],
-    ),
+    entry: serializeSchoolRoster(created, schoolId),
   });
 }

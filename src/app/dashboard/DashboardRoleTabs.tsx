@@ -305,8 +305,8 @@ function FtAdminSchoolsPanel() {
           <span className="font-medium text-foreground">{database}</span>
           {" "}
           · collections <span className="font-medium">admin</span> (roles, favoriteFields, gradeLevels),{" "}
-          <span className="font-medium">schools</span>,{" "}
-          <span className="font-medium">schoolRoster</span>,{" "}
+          <span className="font-medium">schools</span> (incl.{" "}
+          <span className="font-medium">schoolRoster</span>),{" "}
           <span className="font-medium">users</span>
         </p>
       ) : null}

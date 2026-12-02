@@ -177,11 +177,12 @@ export type SerializedSchoolRoster = {
 };
 
 export function serializeSchoolRoster(
-  doc: ISchoolRoster & { _id: { toString(): string } },
+  doc: ISchoolRoster & { _id?: { toString(): string } },
+  schoolId: string,
 ): SerializedSchoolRoster {
   return {
-    id: doc._id.toString(),
-    schoolId: String(doc.schoolId),
+    id: doc._id ? doc._id.toString() : "",
+    schoolId,
     firstName: doc.firstName,
     lastName: doc.lastName,
     birthMonth: doc.birthMonth,

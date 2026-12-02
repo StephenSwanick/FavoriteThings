@@ -7,7 +7,6 @@ import {
   type SchoolRosterInput,
 } from "@/lib/parse-school-roster-input";
 import { resolveSchoolAdminScope } from "@/lib/school-admin-auth";
-import { SchoolRoster } from "@/models/SchoolRoster";
 import { School } from "@/models/School";
 
 export async function POST(request: Request) {
@@ -85,18 +84,24 @@ export async function POST(request: Request) {
     });
   }
 
-  const created = await SchoolRoster.insertMany(
-    toCreate.map((v) => ({
-      schoolId: authResult.schoolId,
-      ...v,
-      linkStatus: "unlinked" as const,
-    })),
-  );
+  if (!school.schoolRoster) school.schoolRoster = [];
+  const before = school.schoolRoster.length;
+  for (const v of toCreate) {
+    school.schoolRoster.push({ ...v, linkStatus: "unlinked" });
+  }
+  school.markModified("schoolRoster");
+  try {
+    await school.save();
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Could not save school roster";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 
   return NextResponse.json({
     database: getDataDbName(),
     rowCount: rows.length,
-    createdCount: created.length,
+    createdCount: school.schoolRoster.length - before,
     errorCount: errors.length,
     errors,
   });

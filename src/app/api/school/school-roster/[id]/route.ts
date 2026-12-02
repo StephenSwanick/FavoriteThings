@@ -6,8 +6,8 @@ import {
   parseSchoolRosterRecord,
   serializeSchoolRoster,
 } from "@/lib/parse-school-roster-input";
+import { findRosterEntryById } from "@/lib/school-roster-on-school";
 import { resolveSchoolAdminScope } from "@/lib/school-admin-auth";
-import { SchoolRoster } from "@/models/SchoolRoster";
 import { School } from "@/models/School";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -33,17 +33,14 @@ export async function PATCH(request: Request, context: RouteContext) {
   if (authResult instanceof NextResponse) return authResult;
 
   await connectDb();
-  const existing = await SchoolRoster.findOne({
-    _id: id,
-    schoolId: authResult.schoolId,
-  });
-  if (!existing) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-
   const school = await School.findById(authResult.schoolId);
   if (!school) {
     return NextResponse.json({ error: "School not found" }, { status: 404 });
+  }
+
+  const existing = findRosterEntryById(school.schoolRoster, id);
+  if (!existing) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   const merged = {
@@ -85,15 +82,19 @@ export async function PATCH(request: Request, context: RouteContext) {
   Object.assign(existing, rest);
   if (!linked) {
     existing.favoriteAnswers = favoriteAnswers;
-    existing.markModified("favoriteAnswers");
   }
-  await existing.save();
+  school.markModified("schoolRoster");
+  try {
+    await school.save();
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Could not save school roster";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 
   return NextResponse.json({
     database: getDataDbName(),
-    entry: serializeSchoolRoster(
-      existing.toObject() as Parameters<typeof serializeSchoolRoster>[0],
-    ),
+    entry: serializeSchoolRoster(existing, String(school._id)),
   });
 }
 
@@ -110,21 +111,22 @@ export async function DELETE(request: Request, context: RouteContext) {
   if (authResult instanceof NextResponse) return authResult;
 
   await connectDb();
-  const existing = await SchoolRoster.findOne({
-    _id: id,
-    schoolId: authResult.schoolId,
-  });
+  const school = await School.findById(authResult.schoolId);
+  if (!school) {
+    return NextResponse.json({ error: "School not found" }, { status: 404 });
+  }
+
+  const existing = findRosterEntryById(school.schoolRoster, id);
   if (!existing) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   existing.status = "inactive";
-  await existing.save();
+  school.markModified("schoolRoster");
+  await school.save();
 
   return NextResponse.json({
     database: getDataDbName(),
-    entry: serializeSchoolRoster(
-      existing.toObject() as Parameters<typeof serializeSchoolRoster>[0],
-    ),
+    entry: serializeSchoolRoster(existing, String(school._id)),
   });
 }

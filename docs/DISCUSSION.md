@@ -265,7 +265,7 @@ Two rosters serve different jobs; they **may** link, and **need not**.
 
 | Side | Collection (planned) | Who owns it | Job |
 |------|----------------------|-------------|-----|
-| **School roster** | `schoolRoster` | School Admin | Official staff list for a school: grades, type, birthday fields, **school-facing** favorite answers for parents/coordinators. |
+| **School roster** | `schools.schoolRoster[]` | School Admin | Official staff list for a school: grades, type, birthday fields, **school-facing** favorite answers for parents/coordinators. |
 | **User profile** | `userProfile` | Signed-in individual | **One document per Clerk user** (locked). Personal identity and favorites for off-school / personal use later. |
 
 **Product states:** (1) school only — row exists, no user; (2) user only — profile exists, no school row; (3) **linked** — roster row ↔ `userProfile`; (4) invited / pending link.
@@ -316,7 +316,7 @@ Created on first Clerk sign-in when that feature ships: `clerkUserId` (unique), 
 
 | # | Area | What School Admin does | Data / UI (conceptual) |
 |---|------|------------------------|-------------------------|
-| 1 | **School staff roster** | Create/manage **`schoolRoster`** rows (teachers, paras, bus, office, etc.). Assign **`gradeCatalogKeys`** or **school-wide**. Optional pre-fill favorites; link to **`userProfile`** later. | `schoolRoster` collection |
+| 1 | **School staff roster** | Create/manage **`schoolRoster`** rows (teachers, paras, bus, office, etc.). Assign **`gradeCatalogKeys`** or **school-wide**. Optional pre-fill favorites; link to **`userProfile`** later. | `schools.schoolRoster[]` |
 | 2 | **Favorites template** | Define **what** each recipient is asked to fill out: which fields, required vs optional, labels/help. Platform ships defaults; school toggles and light customization. **Recipients edit values**, not the schema. | Per-school template doc (v1: one school-wide template; v2: optional per `recipientType`) |
 | 3 | **Coordinators** | Invite users, set `coordinator: true` on `schoolAccess` for **this school**, attach **`gradeCatalogKeys`** (same keys as grades template). | `users.schoolAccess` — migrate from legacy `gradeIds` when built |
 | 4 | **Grades / teams** | Enable platform grade keys (PK–12) plus school-only `custom.*` groups (bus, admin, etc.)—same pattern as favorites template. | `schools.gradesTemplate` + `admin.gradeLevels` |

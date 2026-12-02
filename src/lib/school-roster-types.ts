@@ -16,8 +16,8 @@ export type SchoolRosterStatus = (typeof SCHOOL_ROSTER_STATUSES)[number];
 
 export type FavoriteAnswerValue = string | { choice: string; otherText?: string };
 
-export interface ISchoolRoster {
-  schoolId: import("mongoose").Types.ObjectId;
+/** One staff row embedded on `schools.schoolRoster`. */
+export interface ISchoolRosterEntry {
   firstName: string;
   lastName: string;
   birthMonth: number;
@@ -35,6 +35,9 @@ export interface ISchoolRoster {
   clerkUserId?: string;
   status: SchoolRosterStatus;
 }
+
+/** @deprecated Alias — entries live on the school document. */
+export type ISchoolRoster = ISchoolRosterEntry;
 
 export function isRecipientType(value: string): value is RecipientType {
   return (RECIPIENT_TYPES as readonly string[]).includes(value);
