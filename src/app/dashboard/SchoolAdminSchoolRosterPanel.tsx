@@ -243,8 +243,8 @@ export function SchoolAdminSchoolRosterPanel({
     }
     setMessage(
       editingId
-        ? `Roster updated${data.database ? ` (${data.database}.schools.schoolRoster)` : ""}.`
-        : `Added to school roster${data.database ? ` (${data.database}.schools.schoolRoster)` : ""}.`,
+        ? `Roster updated${data?.database ? ` (${data.database}.schools.schoolRoster)` : ""}.`
+        : `Added to school roster${data?.database ? ` (${data.database}.schools.schoolRoster)` : ""}.`,
     );
     setForm(null);
     setEditingId(null);
@@ -297,9 +297,9 @@ export function SchoolAdminSchoolRosterPanel({
       return;
     }
     const lines = [
-      `${data.validCount ?? 0} row(s) valid, ${data.errorCount ?? 0} error(s).`,
+      `${data?.validCount ?? 0} row(s) valid, ${data?.errorCount ?? 0} error(s).`,
     ];
-    for (const err of data.errors ?? []) {
+    for (const err of data?.errors ?? []) {
       lines.push(`Row ${err.row}: ${err.error}`);
     }
     setImportResult(lines.join("\n"));
@@ -332,10 +332,10 @@ export function SchoolAdminSchoolRosterPanel({
       return;
     }
     setMessage(
-      `Imported ${data.createdCount ?? 0} staff${data.database ? ` → ${data.database}.schools.schoolRoster` : ""}.` +
-        (data.errorCount ? ` ${data.errorCount} row(s) skipped.` : ""),
+      `Imported ${data?.createdCount ?? 0} staff${data?.database ? ` → ${data.database}.schools.schoolRoster` : ""}.` +
+        (data?.errorCount ? ` ${data.errorCount} row(s) skipped.` : ""),
     );
-    if (data.errors?.length) {
+    if (data?.errors?.length) {
       setImportResult(
         data.errors.map((e) => `Row ${e.row}: ${e.error}`).join("\n"),
       );

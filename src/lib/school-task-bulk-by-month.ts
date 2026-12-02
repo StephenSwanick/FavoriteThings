@@ -1,7 +1,11 @@
 import { staffRosterVisibleToCoordinator } from "@/lib/coordinator-grade-scope";
 import { rosterSubtaskLabel } from "@/lib/parse-school-task-create";
 import type { RecipientType } from "@/lib/school-roster-types";
-import { findRosterEntryById, sortedRosterEntries } from "@/lib/school-roster-on-school";
+import {
+  findRosterEntryById,
+  sortedRosterEntries,
+  type RosterSubdoc,
+} from "@/lib/school-roster-on-school";
 import type { ISchool } from "@/models/School";
 
 const MONTH_NAMES = [
@@ -56,7 +60,7 @@ export type BulkBirthMonthPlan = {
   skippedByFilter: number;
 };
 
-type RosterRow = NonNullable<ISchool["schoolRoster"]>[number];
+type RosterRow = RosterSubdoc;
 
 function rosterEntryId(entry: RosterRow): string {
   return entry._id ? String(entry._id) : "";
