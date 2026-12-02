@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FtAdminFavoriteFieldsPanel } from "./FtAdminFavoriteFieldsPanel";
+import { FtAdminGradeLevelsPanel } from "./FtAdminGradeLevelsPanel";
 import { SchoolAdminFavoritesTemplatePanel } from "./SchoolAdminFavoritesTemplatePanel";
+import { SchoolAdminGradesTemplatePanel } from "./SchoolAdminGradesTemplatePanel";
 
 type SchoolRow = {
   id: string;
@@ -303,13 +305,16 @@ function FtAdminSchoolsPanel() {
           Mongo database:{" "}
           <span className="font-medium text-foreground">{database}</span>
           {" "}
-          · collections <span className="font-medium">admin</span> (roles doc),{" "}
+          · collections <span className="font-medium">admin</span> (roles, favoriteFields, gradeLevels),{" "}
           <span className="font-medium">schools</span>,{" "}
           <span className="font-medium">users</span>
         </p>
       ) : null}
       <CollapsibleSection title="Favorite field catalog" defaultOpen>
         <FtAdminFavoriteFieldsPanel />
+      </CollapsibleSection>
+      <CollapsibleSection title="Grade level catalog" defaultOpen>
+        <FtAdminGradeLevelsPanel />
       </CollapsibleSection>
       <CollapsibleSection title="Assign School Admin" defaultOpen>
         <FtAdminAssignSchoolAdmin
@@ -426,6 +431,9 @@ function SchoolAdminPanel({
       </CollapsibleSection>
       <CollapsibleSection title="Favorites template" defaultOpen>
         <SchoolAdminFavoritesTemplatePanel schools={schools} />
+      </CollapsibleSection>
+      <CollapsibleSection title="Grades template" defaultOpen>
+        <SchoolAdminGradesTemplatePanel schools={schools} />
       </CollapsibleSection>
     </div>
   );

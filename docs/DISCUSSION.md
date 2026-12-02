@@ -240,9 +240,71 @@ Three layers:
 |-------|--------|--------|
 | **Platform field library** | `dev.admin` → `_id: "favoriteFields"` | FT Admin CRUD; field types: `short_text`, `long_text`, `url`, `single_select`, `single_select_with_other`. Seeded defaults (coffee, dietary_notes, favorite_color + **other**, etc.). |
 | **School template** | `schools.favoritesTemplate` | `enabledPlatformFieldKeys[]`, `overrides` (per-key label/required/help), `customFields[]` (keys must be `custom.*`). |
-| **Recipient answers** | (later) on `recipients` | Not built yet — template only defines the form. |
+| **School-facing answers** | (later) on `schoolRoster` | Template defines the form; values are keyed by field `key` (same as platform / `custom.*`). |
+| **Personal answers** | (later) on `userProfile` | Used for off-school / personal lists when not linked or after unlink. |
 
-**`single_select_with_other`:** stored value shape `{ choice, otherText? }` when recipient form exists; options list must include the `other` key (e.g. `other`) to unlock free-text.
+**`single_select_with_other`:** stored value shape `{ choice, otherText? }` when a favorites form exists; options list must include the `other` key (e.g. `other`) to unlock free-text.
+
+### Grades template (implemented 2026-12-02)
+
+Same pattern as favorites — **no separate `grades` collection**; school configuration lives on the school document.
+
+| Layer | Mongo | Notes |
+|-------|--------|--------|
+| **Platform grade library** | `dev.admin` → `_id: "gradeLevels"` | PK, K, grades 1–12 (14 active keys). FT Admin read-only UI in v1. |
+| **School template** | `schools.gradesTemplate` | `enabledPlatformGradeKeys[]`, `customGrades[]` (keys `custom.*`, e.g. bus drivers, admin). |
+| **Usage** | `gradeCatalogKeys[]` on roster / coordinators | References catalog keys from the school’s effective template—not Mongo `ObjectId`s. |
+
+APIs: `GET /api/admin/grade-levels`, `GET` / `PUT` `/api/school/grades-template`.
+
+---
+
+## Dual roster: `schoolRoster` and `userProfile` (agreed 2026-12-02)
+
+Two rosters serve different jobs; they **may** link, and **need not**.
+
+| Side | Collection (planned) | Who owns it | Job |
+|------|----------------------|-------------|-----|
+| **School roster** | `schoolRoster` | School Admin | Official staff list for a school: grades, type, birthday fields, **school-facing** favorite answers for parents/coordinators. |
+| **User profile** | `userProfile` | Signed-in individual | **One document per Clerk user** (locked). Personal identity and favorites for off-school / personal use later. |
+
+**Product states:** (1) school only — row exists, no user; (2) user only — profile exists, no school row; (3) **linked** — roster row ↔ `userProfile`; (4) invited / pending link.
+
+### Linking (schema intent)
+
+On **`schoolRoster`** (when built):
+
+- `linkedProfileId` — optional `userProfile` `_id`
+- `clerkUserId` — optional mirror for auth (set when linked)
+- `linkStatus` — `unlinked` \| `invited` \| `linked`
+
+On **`userProfile`:** optional `linkedSchoolRosters: [{ schoolId, schoolRosterId }]` when link ships (many schools per user).
+
+**v1 build:** roster only; all rows start `linkStatus: unlinked`. Invite / claim / unlink UI deferred.
+
+### Who edits what when linked
+
+| Data | School Admin | Linked user |
+|------|:------------:|:-----------:|
+| Name, birthday, `recipientType`, `gradeCatalogKeys`, `schoolWide`, `status` | ✓ | — |
+| `schoolRoster.favoriteAnswers` (template keys only) | ✓ while **unlinked** | ✓ **overwrite** when **linked** (only school-facing favorites) |
+| `userProfile` (personal favorites, etc.) | — | ✓ |
+
+**School-facing favorites** for the grade board and treats live on **`schoolRoster.favoriteAnswers`** — what parents see at school. **`userProfile`** holds personal data; not shown on school boards unless product says otherwise later.
+
+On **unlink:** clear link fields on the roster; **retain** both documents’ data (no cascade delete). School Admin may edit roster favorites again; user keeps `userProfile`.
+
+### `schoolRoster` fields — Step 1 (next build)
+
+**Required:** `schoolId`, `firstName`, `lastName`, `birthMonth` (1–12), `birthDay` (1–31), `recipientType` (`teacher` \| `aide` \| `bus` \| `office` \| `other`), placement rule: `schoolWide: true` **or** `gradeCatalogKeys[]` non-empty (keys validated against `schools.gradesTemplate`).
+
+**Optional:** `birthYear`, `workEmail`, `giftEmail`, `locationLabel`, `schoolRoster.favoriteAnswers` (only keys enabled on school template), link fields above, `status` (`active` \| `inactive`).
+
+Display name in UI: `firstName` + `lastName` unless a later optional `displayName` is added.
+
+### `userProfile` fields — later
+
+Created on first Clerk sign-in when that feature ships: `clerkUserId` (unique), optional name/email mirrors, personal `favoriteAnswers`. Linking does not delete either side’s data.
 
 ---
 
@@ -254,10 +316,10 @@ Three layers:
 
 | # | Area | What School Admin does | Data / UI (conceptual) |
 |---|------|------------------------|-------------------------|
-| 1 | **Staff roster** | Create/manage **recipients** (not only “teachers”: classroom teachers, paras, bus, office, etc.). Assign **grade(s)** or **school-wide**. Invite to **claim** profile (Clerk + edit own favorites later). | `recipients` + `gradeIds` / `schoolWide` |
+| 1 | **School staff roster** | Create/manage **`schoolRoster`** rows (teachers, paras, bus, office, etc.). Assign **`gradeCatalogKeys`** or **school-wide**. Optional pre-fill favorites; link to **`userProfile`** later. | `schoolRoster` collection |
 | 2 | **Favorites template** | Define **what** each recipient is asked to fill out: which fields, required vs optional, labels/help. Platform ships defaults; school toggles and light customization. **Recipients edit values**, not the schema. | Per-school template doc (v1: one school-wide template; v2: optional per `recipientType`) |
-| 3 | **Coordinators** | Invite users, set `coordinator: true` on `schoolAccess` for **this school**, attach **`gradeIds`**. | Same pattern as FT Admin → School Admin assign |
-| 4 | **Grades / teams** | Create/rename grades (K team, 3rd grade, etc.) before coordinators and rosters fully make sense. | `grades` collection |
+| 3 | **Coordinators** | Invite users, set `coordinator: true` on `schoolAccess` for **this school**, attach **`gradeCatalogKeys`** (same keys as grades template). | `users.schoolAccess` — migrate from legacy `gradeIds` when built |
+| 4 | **Grades / teams** | Enable platform grade keys (PK–12) plus school-only `custom.*` groups (bus, admin, etc.)—same pattern as favorites template. | `schools.gradesTemplate` + `admin.gradeLevels` |
 | 5 | **School settings (light)** | Timezone (on school record), **join code policy** for parents (`open` \| `codeForParents` \| `inviteOnly`), branding later (`logoUrl`, `primaryColor`). | `schools` |
 | 6 | **Parent access policy** | School-wide rules: code required vs open browse, email before pay (when Stripe exists). Coordinators run events inside these rules. | `joinCodePolicy` + flags |
 | 7 | **Roster hygiene** | Bulk import (CSV later), deactivate leavers, dedupe — **master data**; not coordinator checklist work. | Admin tools |
@@ -281,7 +343,9 @@ Three layers:
 
 ### Build order (when implementing)
 
-Recommended sequence: **grades** → **staff roster** → **favorites template** (or hard-code platform fields first, template UI second) → **coordinators**. Coordinators need grades; staff need grades + template before favorites season.
+**Done:** favorites template, grades template (`schools.gradesTemplate` + `admin.gradeLevels`).
+
+**Next:** **`schoolRoster` CRUD** (unlinked only) → coordinators (`gradeCatalogKeys`) → link / claim → linked user edit of `schoolRoster.favoriteAnswers` → `userProfile` for sign-in and personal favorites.
 
 ### Open design choice
 
@@ -321,55 +385,30 @@ Recommended sequence: **grades** → **staff roster** → **favorites template**
 | `status` | `active` \| `revoked` |
 | `assignedBy` | Clerk user id of inviter |
 | `assignedAt` | |
-| `gradeIds[]` | Coordinators: which grades they own |
+| `gradeCatalogKeys[]` (planned) | Coordinators: which grade teams they own (template keys). Legacy `gradeIds` on schema is deprecated—do not use for new features. |
 
 Legacy / alternate: flat `schoolId` + `clerkUserId` + single `role` row in a separate `memberships` collection — deferred unless query scale requires it.
 
-### Grade (team)
+### Grade teams (configured, not a collection)
 
-| Field | Required | Notes |
-|-------|:--------:|--------|
-| `schoolId` | ✓ | |
-| `name` | ✓ | e.g. “3rd Grade”, “K Team” |
-| `slug` | ✓ | |
-| `joinCode` | | Rotatable parent gate |
-| `coordinatorClerkIds[]` | | One or more |
-| `stripeConnectAccountId` | | Per-grade or inherit school—**TBD** |
+Grade “teams” are **keys** on `schools.gradesTemplate` plus labels from `admin.gradeLevels` / `customGrades`. Join codes, Stripe, and coordinator ownership attach to **keys** on membership and roster—not separate grade documents. (Legacy design doc fields like per-grade `joinCode` remain **TBD** on school or key-level config.)
 
-### Recipient (staff profile — teachers, bus drivers, etc.)
+### `schoolRoster` (staff — school-side)
 
-| Field | Required | Notes |
-|-------|:--------:|--------|
-| `schoolId` | ✓ | |
-| `recipientType` | ✓ | `teacher` \| `bus` \| `aide` \| `office` \| `other` |
-| `displayName` | ✓ | |
-| `clerkUserId` | | Set when they claim / register |
-| `workEmail` | | School email |
-| `giftEmail` | | Where eGifts go; default work email |
-| `room` / `route` / `location` | | Teacher room, bus route number, etc. |
-| **Favorites** | | |
-| `coffee` | | |
-| `sweetTreat` | | |
-| `lunchSpot` | | |
-| `favoriteStore` | | Gift cards |
-| `favoriteColor` | | |
-| `dietaryNotes` | ✓ | Safety |
-| `doNotGift[]` | | Optional list |
-| `wishlistUrl` | | Product links, not gift-card SKUs |
-| `funFact` | | |
-| `photoUrl` | | Optional |
-| **Preferences** | | |
-| `surpriseMode` | | Hide who pledged until close |
-| `visibleOnPublicBoard` | | Recipient can opt out of public favorites |
+See **Dual roster** above for linking rules. Legacy flat favorite columns (coffee, dietaryNotes, etc.) are **replaced** by template-keyed `favoriteAnswers` on the roster document.
 
-**Grade assignment:** many-to-many — recipient ↔ `gradeIds[]` (specialists) or school-wide recipients (e.g. bus drivers) via `schoolWide: true`.
+### `userProfile` (individual — user-side)
+
+One row per Clerk user. Personal favorites and future non-school lists. Optional link to one or more `schoolRoster` rows per school.
+
+**Grade assignment on roster:** `gradeCatalogKeys[]` and/or `schoolWide: true` (e.g. nurse). Bus drivers typically use a **custom** key such as `custom.bus_drivers`, not only `schoolWide`.
 
 ### Treat (per recipient, per week or event)
 
 | Field | Notes |
 |-------|--------|
-| `gradeId` | |
-| `recipientId` | |
+| `gradeCatalogKey` | Template key for the treat context |
+| `schoolRosterId` | |
 | `weekOf` or `eventDate` | |
 | `claimerClerkUserId` | Signed-in parent who claimed |
 | `claimerDisplayName` | From Clerk / user profile |

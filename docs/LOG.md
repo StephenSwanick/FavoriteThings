@@ -122,10 +122,25 @@ Clerk redirect URLs on local (2026-11-30): `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `SI
 
 ---
 
+## Session 5 — Grades template + dual roster design (2026-12-02, local)
+
+### Done
+
+- [x] **Platform grades:** `admin` doc `_id: "gradeLevels"` (PK, K, 1–12); FT Admin catalog panel.
+- [x] **School template:** `schools.gradesTemplate` — same pattern as favorites (no `grades` collection).
+- [x] APIs: `/api/admin/grade-levels`, `/api/school/grades-template`.
+- [x] **`DISCUSSION.md`:** dual roster (`schoolRoster` / `userProfile`), linking, birthday fields, school-facing `favoriteAnswers`.
+
+### Next build
+
+- [ ] **`schoolRoster` CRUD** (School Admin, unlinked only) per `DISCUSSION.md`
+
+---
+
 ## Not done yet
 
 - [ ] **Vercel Production:** `MONGODB_URI`, `FT_ADMIN_EMAIL`, Clerk redirect env vars; smoke `/dashboard`
-- [ ] School Admin **grades, roster, coordinators** — still to build
+- [ ] School Admin **`schoolRoster`**, coordinators, link/claim — still to build
 - [ ] Stripe Connect, parent board, public grade board
 - [ ] Clerk Production + custom domain (when user wants off `accounts.dev` / `pk_test` on prod URL)
 - [ ] Open product decisions in `DISCUSSION.md` (Connect per coordinator vs school, etc.)

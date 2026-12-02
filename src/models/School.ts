@@ -1,6 +1,10 @@
 import { Schema } from "mongoose";
 import { registerModel } from "@/lib/register-model";
 import type {
+  ISchoolCustomGrade,
+  ISchoolGradesTemplate,
+} from "@/lib/grade-catalog-types";
+import type {
   ISchoolCustomFavoriteField,
   ISchoolFavoritesTemplate,
   ISchoolFieldOverride,
@@ -12,6 +16,7 @@ export interface ISchool {
   timezone: string;
   status: "active" | "disabled";
   favoritesTemplate?: ISchoolFavoritesTemplate;
+  gradesTemplate?: ISchoolGradesTemplate;
 }
 
 const selectConfigSchema = new Schema(
@@ -53,6 +58,22 @@ const schoolCustomFieldSchema = new Schema<ISchoolCustomFavoriteField>(
   { _id: false },
 );
 
+const schoolCustomGradeSchema = new Schema<ISchoolCustomGrade>(
+  {
+    key: { type: String, required: true },
+    label: { type: String, required: true },
+  },
+  { _id: false },
+);
+
+const gradesTemplateSchema = new Schema<ISchoolGradesTemplate>(
+  {
+    enabledPlatformGradeKeys: { type: [String], default: [] },
+    customGrades: { type: [schoolCustomGradeSchema], default: [] },
+  },
+  { _id: false },
+);
+
 const favoritesTemplateSchema = new Schema<ISchoolFavoritesTemplate>(
   {
     enabledPlatformFieldKeys: { type: [String], default: [] },
@@ -76,11 +97,35 @@ const schoolSchema = new Schema<ISchool>(
         customFields: [],
       }),
     },
+    gradesTemplate: {
+      type: gradesTemplateSchema,
+      default: () => ({
+        enabledPlatformGradeKeys: [],
+        customGrades: [],
+      }),
+    },
   },
   { timestamps: true },
 );
 
 export const School = registerModel<ISchool>("School", schoolSchema);
+
+export function emptyGradesTemplate(): ISchoolGradesTemplate {
+  return { enabledPlatformGradeKeys: [], customGrades: [] };
+}
+
+export function serializeGradesTemplate(
+  template: ISchoolGradesTemplate | undefined,
+): ISchoolGradesTemplate {
+  const t = template ?? emptyGradesTemplate();
+  return {
+    enabledPlatformGradeKeys: [...(t.enabledPlatformGradeKeys ?? [])],
+    customGrades: (t.customGrades ?? []).map((g) => ({
+      key: g.key,
+      label: g.label,
+    })),
+  };
+}
 
 export function emptyFavoritesTemplate(): ISchoolFavoritesTemplate {
   return {
