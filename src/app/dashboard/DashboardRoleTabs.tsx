@@ -6,6 +6,8 @@ import { FtAdminFavoriteFieldsPanel } from "./FtAdminFavoriteFieldsPanel";
 import { FtAdminGradeLevelsPanel } from "./FtAdminGradeLevelsPanel";
 import { SchoolAdminFavoritesTemplatePanel } from "./SchoolAdminFavoritesTemplatePanel";
 import { SchoolAdminGradesTemplatePanel } from "./SchoolAdminGradesTemplatePanel";
+import { SchoolAdminSchoolRosterPanel } from "./SchoolAdminSchoolRosterPanel";
+import { dashboardSectionTitleClass, fieldClass } from "./dashboard-ui";
 
 type SchoolRow = {
   id: string;
@@ -27,14 +29,11 @@ type UserRow = {
   }[];
 };
 
-const fieldClass =
-  "w-full min-h-11 rounded-lg border border-border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
-
 const tabActiveClass =
-  "shrink-0 rounded-full border border-accent bg-accent px-4 py-2 text-sm font-medium text-accent-foreground";
+  "shrink-0 rounded-full border border-accent bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground";
 
 const tabIdleClass =
-  "shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground";
+  "shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground";
 
 function slugify(value: string) {
   return value
@@ -71,11 +70,11 @@ function CollapsibleSection({
     <section className="rounded-lg border border-border bg-card shadow-sm">
       <button
         type="button"
-        className="flex w-full items-center justify-between gap-3 p-4 text-left"
+        className="flex w-full items-center justify-between gap-3 p-3 text-left"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
       >
-        <span className="text-base font-semibold">{title}</span>
+        <span className={dashboardSectionTitleClass}>{title}</span>
         <span
           className={`text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
           aria-hidden
@@ -84,7 +83,7 @@ function CollapsibleSection({
         </span>
       </button>
       {open ? (
-        <div className="space-y-4 border-t border-border p-4">{children}</div>
+        <div className="space-y-3 border-t border-border p-3 text-sm">{children}</div>
       ) : null}
     </section>
   );
@@ -307,6 +306,7 @@ function FtAdminSchoolsPanel() {
           {" "}
           · collections <span className="font-medium">admin</span> (roles, favoriteFields, gradeLevels),{" "}
           <span className="font-medium">schools</span>,{" "}
+          <span className="font-medium">schoolRoster</span>,{" "}
           <span className="font-medium">users</span>
         </p>
       ) : null}
@@ -417,23 +417,28 @@ function SchoolAdminPanel({
 
   return (
     <div className="space-y-4">
-      <CollapsibleSection title="Your schools">
-        <ul className="space-y-2 text-sm">
-          {schools.map((s) => (
-            <li key={s.id} className="font-medium">
-              {s.name}{" "}
-              <span className="font-normal text-muted-foreground">
-                ({s.slug})
-              </span>
-            </li>
-          ))}
-        </ul>
-      </CollapsibleSection>
+      {schools.length > 1 ? (
+        <CollapsibleSection title="Your schools">
+          <ul className="space-y-1">
+            {schools.map((s) => (
+              <li key={s.id} className="font-medium">
+                {s.name}{" "}
+                <span className="font-normal text-muted-foreground">
+                  ({s.slug})
+                </span>
+              </li>
+            ))}
+          </ul>
+        </CollapsibleSection>
+      ) : null}
       <CollapsibleSection title="Favorites template" defaultOpen>
         <SchoolAdminFavoritesTemplatePanel schools={schools} />
       </CollapsibleSection>
       <CollapsibleSection title="Grades template" defaultOpen>
         <SchoolAdminGradesTemplatePanel schools={schools} />
+      </CollapsibleSection>
+      <CollapsibleSection title="School staff roster" defaultOpen>
+        <SchoolAdminSchoolRosterPanel schools={schools} />
       </CollapsibleSection>
     </div>
   );
@@ -473,9 +478,9 @@ export function DashboardRoleTabs({
 
   if (tabs.length === 0) {
     return (
-      <div className="rounded-lg border border-border bg-card p-6 text-center shadow-sm">
-        <p className="text-base font-medium">No workspace yet</p>
-        <p className="mt-2 text-sm text-muted-foreground">
+      <div className="rounded-lg border border-border bg-card p-4 text-center text-sm shadow-sm">
+        <p className="font-medium">No workspace yet</p>
+        <p className="mt-2 text-muted-foreground">
           {hasWorkspaceAccess
             ? "Refresh the page after a role change if a tab is missing."
             : "FT Admin requires your email to match FT_ADMIN_EMAIL in .env.local. School roles are stored on users.schoolAccess after Assign School Admin."}

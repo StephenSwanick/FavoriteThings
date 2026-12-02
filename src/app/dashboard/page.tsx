@@ -67,40 +67,23 @@ export default async function DashboardPage() {
     Boolean(configuredFtAdmin) &&
     configuredFtAdmin !== signedInEmail;
 
-  const email =
-    clerkUser.emailAddresses.find(
-      (e) => e.id === clerkUser.primaryEmailAddressId,
-    )?.emailAddress ?? clerkUser.emailAddresses[0]?.emailAddress;
+  const accessEmptyHint =
+    accessLines.length === 0
+      ? "No school roles yet. FT Admin uses FT_ADMIN_EMAIL; School Admin is assigned under Assign School Admin."
+      : undefined;
+
+  const accessWarning = ftAdminEmailMismatch
+    ? `FT Admin is configured for ${configuredFtAdmin}, but you are signed in as ${signedInEmail}.`
+    : undefined;
 
   return (
-    <div className="flex min-h-full flex-1 flex-col">
-      <AppHeader />
-      <main className="app-container flex flex-1 flex-col gap-6 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
-          {email ? (
-            <p className="text-sm text-muted-foreground">{email}</p>
-          ) : null}
-          {accessLines.length > 0 ? (
-            <ul className="mt-2 list-inside list-disc text-sm text-foreground">
-              {accessLines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-sm text-muted-foreground">
-              No school roles in Mongo yet. FT Admin uses{" "}
-              <code className="text-xs">FT_ADMIN_EMAIL</code>; School Admin is
-              set under Assign School Admin.
-            </p>
-          )}
-          {ftAdminEmailMismatch ? (
-            <p className="mt-2 text-sm text-amber-800">
-              FT Admin is configured for {configuredFtAdmin}, but you are signed
-              in as {signedInEmail}.
-            </p>
-          ) : null}
-        </div>
+    <div className="flex min-h-full flex-1 flex-col text-sm">
+      <AppHeader
+        accessLines={accessLines}
+        accessEmptyHint={accessEmptyHint}
+        accessWarning={accessWarning}
+      />
+      <main className="app-container flex flex-1 flex-col gap-4 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <DashboardRoleTabs
           isFtAdmin={isFtAdmin}
           isSchoolAdmin={isSchoolAdmin}

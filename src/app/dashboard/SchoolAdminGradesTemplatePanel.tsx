@@ -7,8 +7,7 @@ import {
   type ISchoolCustomGrade,
 } from "@/lib/grade-catalog-types";
 
-const fieldClass =
-  "w-full min-h-11 rounded-lg border border-border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+import { fieldClass } from "./dashboard-ui";
 
 type SchoolOption = { id: string; name: string; slug: string };
 
@@ -47,7 +46,6 @@ export function SchoolAdminGradesTemplatePanel({
     [],
   );
   const [customLabel, setCustomLabel] = useState("");
-  const [customKey, setCustomKey] = useState("");
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -141,9 +139,7 @@ export function SchoolAdminGradesTemplatePanel({
     e.preventDefault();
     if (!customLabel.trim()) return;
     setError(undefined);
-    const key = customKey.trim()
-      ? normalizeCustomGradeKey(customKey)
-      : normalizeCustomGradeKey(customLabel);
+    const key = normalizeCustomGradeKey(customLabel);
     const candidate: ISchoolCustomGrade = {
       key,
       label: customLabel.trim(),
@@ -160,7 +156,6 @@ export function SchoolAdminGradesTemplatePanel({
     const next = [...customGrades, candidate];
     setCustomGrades(next);
     setCustomLabel("");
-    setCustomKey("");
     void saveTemplate({ customGrades: next });
   }
 
@@ -237,17 +232,14 @@ export function SchoolAdminGradesTemplatePanel({
       </div>
       <fieldset className="space-y-2 rounded-lg border border-dashed border-border p-3">
         <legend className="px-1 text-sm font-medium">New custom group</legend>
+        <p className="text-xs text-muted-foreground">
+          Storage key is generated from the label (e.g. custom.bus_drivers).
+        </p>
         <input
           className={fieldClass}
           placeholder="Label (e.g. Bus drivers)"
           value={customLabel}
           onChange={(e) => setCustomLabel(e.target.value)}
-        />
-        <input
-          className={fieldClass}
-          placeholder="Key slug (optional → custom.bus_drivers)"
-          value={customKey}
-          onChange={(e) => setCustomKey(e.target.value)}
         />
         <button
           type="button"

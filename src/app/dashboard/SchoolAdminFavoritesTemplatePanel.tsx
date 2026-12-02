@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  normalizeCustomFieldKey,
   validateCustomFieldInput,
   type ISchoolCustomFavoriteField,
 } from "@/lib/favorite-field-types";
-
-const fieldClass =
-  "w-full min-h-11 rounded-lg border border-border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+import { fieldClass, inlineKeyClass } from "./dashboard-ui";
 
 type SchoolOption = { id: string; name: string; slug: string };
 
@@ -59,7 +58,6 @@ export function SchoolAdminFavoritesTemplatePanel({
   const [overrides, setOverrides] = useState<Template["overrides"]>({});
   const [customFields, setCustomFields] = useState<Template["customFields"]>([]);
   const [customLabel, setCustomLabel] = useState("");
-  const [customKey, setCustomKey] = useState("");
   const [customType, setCustomType] = useState("short_text");
   const [customOptions, setCustomOptions] = useState("");
   const [customRequired, setCustomRequired] = useState(false);
@@ -160,14 +158,7 @@ export function SchoolAdminFavoritesTemplatePanel({
     e.preventDefault();
     if (!customLabel.trim()) return;
     setError(undefined);
-    const key = customKey.trim()
-      ? customKey.trim().startsWith("custom.")
-        ? customKey.trim()
-        : `custom.${customKey.trim()}`
-      : `custom.${customLabel
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "_")
-          .replace(/^_|_$/g, "")}`;
+    const key = normalizeCustomFieldKey(customLabel);
     const needsOptions =
       customType === "single_select" ||
       customType === "single_select_with_other";
@@ -207,7 +198,6 @@ export function SchoolAdminFavoritesTemplatePanel({
     const nextCustomFields = [...customFields, candidate];
     setCustomFields(nextCustomFields);
     setCustomLabel("");
-    setCustomKey("");
     setCustomOptions("");
     setCustomRequired(false);
     setCustomType("short_text");
@@ -258,7 +248,7 @@ export function SchoolAdminFavoritesTemplatePanel({
       )}
       <p className="text-sm text-muted-foreground">
         Choose platform fields. For select types with{" "}
-        <code className="text-xs">other</code>, recipients pick a list item or
+        <span className={inlineKeyClass}>other</span>, recipients pick a list item or
         type a free answer when they choose Other.
       </p>
       <div className="space-y-3">
@@ -307,17 +297,14 @@ export function SchoolAdminFavoritesTemplatePanel({
       </p>
       <fieldset className="space-y-2 rounded-lg border border-dashed border-border p-3">
         <legend className="px-1 text-sm font-medium">New custom field</legend>
+        <p className="text-xs text-muted-foreground">
+          Storage key is generated from the label (e.g. custom.favorite_season).
+        </p>
         <input
           className={fieldClass}
           placeholder="Label (e.g. Favorite season)"
           value={customLabel}
           onChange={(e) => setCustomLabel(e.target.value)}
-        />
-        <input
-          className={fieldClass}
-          placeholder="Key slug (optional → custom.favorite_season)"
-          value={customKey}
-          onChange={(e) => setCustomKey(e.target.value)}
         />
         <select
           className={fieldClass}
@@ -345,7 +332,7 @@ export function SchoolAdminFavoritesTemplatePanel({
             <p className="text-xs text-muted-foreground">
               Enter at least two choices (comma or newline). For{" "}
               <strong>single_select_with_other</strong>, we add{" "}
-              <code className="text-xs">other</code> automatically if missing.
+              <span className={inlineKeyClass}>other</span> automatically if missing.
             </p>
           </>
         ) : null}

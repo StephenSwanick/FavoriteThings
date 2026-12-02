@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { inlineKeyClass } from "./dashboard-ui";
 
 type PlatformLevel = {
   key: string;
@@ -59,11 +60,11 @@ export function FtAdminGradeLevelsPanel() {
       ) : (
         <p className="text-sm text-muted-foreground">
           Platform grade levels (Pre-K through 12). Schools pick which apply and
-          may add <code className="text-xs">custom.*</code> groups (bus drivers,
+          may add <span className={inlineKeyClass}>custom.*</span> groups (bus drivers,
           admin, etc.).
         </p>
       )}
-      <ul className="divide-y divide-border rounded-lg border border-border bg-muted/20 text-sm">
+      <ul className="divide-y divide-border rounded-lg border border-border bg-muted/20 text-sm leading-snug">
         {levels.length === 0 ? (
           <li className="p-4 text-muted-foreground">No levels loaded</li>
         ) : (

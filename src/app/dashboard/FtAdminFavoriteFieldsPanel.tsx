@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-const fieldClass =
-  "w-full min-h-11 rounded-lg border border-border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+import { fieldClass, inlineKeyClass } from "./dashboard-ui";
 
 const FIELD_TYPES = [
   "short_text",
@@ -141,7 +140,7 @@ export function FtAdminFavoriteFieldsPanel() {
       ) : (
         <p className="text-sm text-muted-foreground">
           Platform field library. Schools enable fields and may add{" "}
-          <code className="text-xs">custom.*</code> fields on the school doc.
+          <span className={inlineKeyClass}>custom.*</span> fields on the school doc.
         </p>
       )}
       <form onSubmit={onCreate} className="space-y-3">
