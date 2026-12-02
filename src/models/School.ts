@@ -20,6 +20,11 @@ import {
   SCHOOL_ROSTER_STATUSES,
   type ISchoolRosterEntry,
 } from "@/lib/school-roster-types";
+import {
+  SCHOOL_TASK_STATUSES,
+  type ISchoolTask,
+  type ISchoolTaskSubtask,
+} from "@/lib/school-task-types";
 
 export interface ISchool {
   name: string;
@@ -30,6 +35,7 @@ export interface ISchool {
   gradesTemplate?: ISchoolGradesTemplate;
   schoolRoster?: ISchoolRosterEntry[];
   schoolCoordinators?: ISchoolCoordinatorEntry[];
+  schoolTasks?: ISchoolTask[];
 }
 
 const selectConfigSchema = new Schema(
@@ -108,7 +114,6 @@ const schoolRosterEntrySchema = new Schema<ISchoolRosterEntry>(
       enum: RECIPIENT_TYPES,
       required: true,
     },
-    schoolWide: { type: Boolean, default: false },
     gradeCatalogKeys: { type: [String], default: [] },
     workEmail: String,
     giftEmail: String,
@@ -128,6 +133,37 @@ const schoolRosterEntrySchema = new Schema<ISchoolRosterEntry>(
     },
   },
   { _id: true },
+);
+
+const schoolTaskSubtaskSchema = new Schema<ISchoolTaskSubtask>(
+  {
+    rosterEntryId: { type: String, required: true },
+    label: String,
+    done: { type: Boolean, default: false },
+    doneAt: Date,
+    doneByClerkUserId: String,
+  },
+  { _id: true },
+);
+
+const schoolTaskSchema = new Schema<ISchoolTask>(
+  {
+    templateKey: String,
+    customTitle: String,
+    title: { type: String, required: true },
+    coordinatorGradeKeys: { type: [String], default: [] },
+    createdByClerkUserId: { type: String, required: true },
+    memberClerkUserIds: { type: [String], default: [] },
+    subtasks: { type: [schoolTaskSubtaskSchema], default: [] },
+    status: {
+      type: String,
+      enum: SCHOOL_TASK_STATUSES,
+      default: "active",
+    },
+    completedAt: Date,
+    archivedAt: Date,
+  },
+  { _id: true, timestamps: true },
 );
 
 const schoolCoordinatorEntrySchema = new Schema<ISchoolCoordinatorEntry>(
@@ -179,6 +215,10 @@ const schoolSchema = new Schema<ISchool>(
     },
     schoolCoordinators: {
       type: [schoolCoordinatorEntrySchema],
+      default: [],
+    },
+    schoolTasks: {
+      type: [schoolTaskSchema],
       default: [],
     },
   },

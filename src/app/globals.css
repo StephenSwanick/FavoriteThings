@@ -6,6 +6,8 @@
   --muted-foreground: #737373;
   --border: #e7e5e4;
   --card: #ffffff;
+  --surface-view-only: #f0eeec;
+  --border-view-only: #c8c4c0;
   --accent: #047857;
   --accent-foreground: #ffffff;
   --ring: #059669;
@@ -17,6 +19,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-card: var(--card);
+  --color-surface-view-only: var(--surface-view-only);
+  --color-border-view-only: var(--border-view-only);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-ring: var(--ring);

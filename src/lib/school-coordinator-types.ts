@@ -36,5 +36,5 @@ export function requireWorkEmail(
 }
 
 export function validateCoordinatorGrades(gradeCatalogKeys: string[]): string | null {
-  return validatePlacement(false, gradeCatalogKeys);
+  return validatePlacement(gradeCatalogKeys);
 }

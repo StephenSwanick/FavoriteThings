@@ -29,7 +29,6 @@ type FormState = {
   birthDay: string;
   birthYear: string;
   recipientType: string;
-  schoolWide: boolean;
   gradeCatalogKeys: Record<string, boolean>;
   workEmail: string;
   giftEmail: string;
@@ -47,7 +46,6 @@ function emptyForm(gradeOptions: GradeOption[]): FormState {
     birthDay: "",
     birthYear: "",
     recipientType: "teacher",
-    schoolWide: false,
     gradeCatalogKeys,
     workEmail: "",
     giftEmail: "",
@@ -80,7 +78,6 @@ function formFromEntry(
     birthDay: String(entry.birthDay),
     birthYear: entry.birthYear ? String(entry.birthYear) : "",
     recipientType: entry.recipientType,
-    schoolWide: entry.schoolWide,
     gradeCatalogKeys,
     workEmail: entry.workEmail ?? "",
     giftEmail: entry.giftEmail ?? "",
@@ -151,10 +148,21 @@ export function SchoolAdminSchoolRosterPanel({
     void load();
   }, [load]);
 
+  useEffect(() => {
+    setForm(null);
+    setEditingId(null);
+  }, [schoolId]);
+
   const gradeKeys = useMemo(
     () => Object.keys(form?.gradeCatalogKeys ?? {}),
     [form?.gradeCatalogKeys],
   );
+
+  const gradeLabelByKey = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const g of gradeOptions) m.set(g.key, g.label);
+    return m;
+  }, [gradeOptions]);
 
   function openCreate() {
     setEditingId(null);
@@ -172,9 +180,7 @@ export function SchoolAdminSchoolRosterPanel({
 
   function bodyFromForm(): Record<string, unknown> {
     if (!form) return {};
-    const gradeCatalogKeys = form.schoolWide
-      ? []
-      : gradeKeys.filter((k) => form.gradeCatalogKeys[k]);
+    const gradeCatalogKeys = gradeKeys.filter((k) => form.gradeCatalogKeys[k]);
     const favoriteAnswers: Record<string, string> = {};
     for (const f of favoriteFields) {
       const v = form.favoriteAnswers[f.key]?.trim();
@@ -188,7 +194,6 @@ export function SchoolAdminSchoolRosterPanel({
       birthDay: form.birthDay,
       birthYear: form.birthYear || undefined,
       recipientType: form.recipientType,
-      schoolWide: form.schoolWide,
       gradeCatalogKeys,
       workEmail: form.workEmail || undefined,
       giftEmail: form.giftEmail || undefined,
@@ -200,6 +205,15 @@ export function SchoolAdminSchoolRosterPanel({
   async function onSave(e: React.FormEvent) {
     e.preventDefault();
     if (!form) return;
+    const pickedGrades = gradeKeys.filter((k) => form.gradeCatalogKeys[k]);
+    if (pickedGrades.length === 0) {
+      setError(
+        gradeOptions.length === 0
+          ? "Enable grade teams on the Grades template for this school first."
+          : "Select at least one grade team for this school.",
+      );
+      return;
+    }
     setPending(true);
     setError(undefined);
     setMessage(undefined);
@@ -416,10 +430,20 @@ export function SchoolAdminSchoolRosterPanel({
       )}
 
       <p className="text-sm leading-snug text-muted-foreground">
-        School-side staff roster (unlinked). Set up grades and favorites
-        templates first. Grade keys look like{" "}
-        <span className={inlineKeyClass}>3</span> or{" "}
-        <span className={inlineKeyClass}>custom.bus_drivers</span>.
+        School-side staff roster (unlinked). Grade teams on add/edit come from
+        this school&apos;s Grades template.
+        {gradeOptions.length > 0 ? (
+          <>
+            {" "}
+            Enabled here:{" "}
+            <span className="font-medium text-foreground">
+              {gradeOptions.map((g) => g.label).join(", ")}
+            </span>
+            .
+          </>
+        ) : (
+          <> No grade teams enabled yet — open Grades template first.</>
+        )}
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -456,11 +480,11 @@ export function SchoolAdminSchoolRosterPanel({
                   {" · "}
                   {e.birthMonth}/{e.birthDay}
                   {e.birthYear ? `/${e.birthYear}` : ""}
-                  {e.schoolWide
-                    ? " · all"
-                    : e.gradeCatalogKeys.length
-                      ? ` · ${e.gradeCatalogKeys.join(", ")}`
-                      : ""}
+                  {e.gradeCatalogKeys.length
+                    ? ` · ${e.gradeCatalogKeys
+                        .map((k) => gradeLabelByKey.get(k) ?? k)
+                        .join(", ")}`
+                    : " · no grade team — edit to assign"}
                   {e.linkStatus !== "unlinked" ? ` · ${e.linkStatus}` : ""}
                 </span>
               </p>
@@ -554,30 +578,26 @@ export function SchoolAdminSchoolRosterPanel({
               ))}
             </select>
           </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={form.schoolWide}
-              onChange={(e) =>
-                setForm((f) =>
-                  f ? { ...f, schoolWide: e.target.checked } : f,
-                )
-              }
-            />
-            All (no grade teams)
-          </label>
-          {!form.schoolWide ? (
-            <div className="space-y-2">
-              <p className="text-sm font-medium">Grade teams</p>
-              {gradeOptions.length === 0 ? (
+          <fieldset className="space-y-2 rounded-lg border border-border p-3">
+            <legend className="px-1 text-sm font-semibold">
+              Grade teams at this school
+            </legend>
+            {gradeOptions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No teams enabled. School Admin → Grades template → enable 5–8,
+                Admin, etc.
+              </p>
+            ) : (
+              <>
                 <p className="text-sm text-muted-foreground">
-                  Enable grades on the Grades template first.
+                  Toggle every team this person belongs to (e.g.{" "}
+                  <span className="font-medium text-foreground">Admin</span> for
+                  office staff coordinators own).
                 </p>
-              ) : (
                 <ul className="space-y-1">
                   {gradeOptions.map((g) => (
                     <li key={g.key}>
-                      <label className="flex items-center gap-2 text-sm">
+                      <label className="flex cursor-pointer items-center gap-2 text-sm">
                         <input
                           type="checkbox"
                           checked={Boolean(form.gradeCatalogKeys[g.key])}
@@ -595,15 +615,17 @@ export function SchoolAdminSchoolRosterPanel({
                             )
                           }
                         />
-                        {g.label}{" "}
-                        <span className="text-muted-foreground">({g.key})</span>
+                        <span className="font-medium">{g.label}</span>
+                        <span className="text-muted-foreground">
+                          ({g.key})
+                        </span>
                       </label>
                     </li>
                   ))}
                 </ul>
-              )}
-            </div>
-          ) : null}
+              </>
+            )}
+          </fieldset>
           <div className="grid gap-3 sm:grid-cols-2">
             <input
               className={fieldClass}
@@ -695,9 +717,10 @@ export function SchoolAdminSchoolRosterPanel({
           <span className={inlineKeyClass}>.xlsx</span> (first sheet). Column{" "}
           <span className={inlineKeyClass}>gradeCatalogKeys</span> uses{" "}
           <span className={inlineKeyClass}>|</span> between keys (e.g.{" "}
-          <span className={inlineKeyClass}>3|4</span>, or the custom
-          label <span className={inlineKeyClass}>Admin</span> →{" "}
-          <span className={inlineKeyClass}>custom.admin</span>).
+          <span className={inlineKeyClass}>5</span> or{" "}
+          <span className={inlineKeyClass}>Admin</span> →{" "}
+          <span className={inlineKeyClass}>custom.admin</span>). Every row needs
+          at least one grade team.
         </p>
         <button
           type="button"

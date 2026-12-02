@@ -24,7 +24,6 @@ export interface ISchoolRosterEntry {
   birthDay: number;
   birthYear?: number;
   recipientType: RecipientType;
-  schoolWide: boolean;
   gradeCatalogKeys: string[];
   workEmail?: string;
   giftEmail?: string;
@@ -41,11 +40,6 @@ export type ISchoolRoster = ISchoolRosterEntry;
 
 export function isRecipientType(value: string): value is RecipientType {
   return (RECIPIENT_TYPES as readonly string[]).includes(value);
-}
-
-export function parseSchoolWide(raw: string): boolean {
-  const v = raw.trim().toLowerCase();
-  return v === "true" || v === "yes" || v === "1" || v === "y";
 }
 
 export function parseGradeCatalogKeysCell(raw: string): string[] {
@@ -76,13 +70,9 @@ export function isValidBirthDate(
   return day <= daysInMonth[month - 1]!;
 }
 
-export function validatePlacement(
-  schoolWide: boolean,
-  gradeCatalogKeys: string[],
-): string | null {
-  if (schoolWide) return null;
+export function validatePlacement(gradeCatalogKeys: string[]): string | null {
   if (gradeCatalogKeys.length === 0) {
-    return "select at least one grade team, or set All with no grade teams";
+    return "select at least one grade team (e.g. 5, Admin)";
   }
   return null;
 }

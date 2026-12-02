@@ -4,7 +4,6 @@ import {
   isValidBirthDate,
   optionalEmail,
   parseGradeCatalogKeysCell,
-  parseSchoolWide,
   validatePlacement,
   type FavoriteAnswerValue,
   type ISchoolRoster,
@@ -25,7 +24,6 @@ export type SchoolRosterInput = {
   birthDay: number;
   birthYear?: number;
   recipientType: RecipientType;
-  schoolWide: boolean;
   gradeCatalogKeys: string[];
   workEmail?: string;
   giftEmail?: string;
@@ -90,14 +88,39 @@ export function parseSchoolRosterRecord(
     };
   }
 
-  const schoolWide =
-    typeof raw.schoolWide === "boolean"
-      ? raw.schoolWide
-      : parseSchoolWide(String(raw.schoolWide ?? ""));
+  if (
+    raw.schoolWide === true ||
+    String(raw.schoolWide ?? "").trim().toLowerCase() === "true"
+  ) {
+    return {
+      ok: false,
+      error:
+        "schoolWide is removed; set gradeCatalogKeys (e.g. Admin or 5) for each person.",
+    };
+  }
 
-  const gradeKeysRaw = Array.isArray(raw.gradeCatalogKeys)
+  const gradeCellRaw = Array.isArray(raw.gradeCatalogKeys)
     ? raw.gradeCatalogKeys.map(String)
     : parseGradeCatalogKeysCell(String(raw.gradeCatalogKeys ?? ""));
+
+  const REJECTED_GRADE_TOKENS = new Set([
+    "all",
+    "school-wide",
+    "schoolwide",
+    "whole school",
+  ]);
+  const gradeKeysRaw: string[] = [];
+  for (const token of gradeCellRaw) {
+    const t = token.trim();
+    if (!t) continue;
+    if (REJECTED_GRADE_TOKENS.has(t.toLowerCase())) {
+      return {
+        ok: false,
+        error: `gradeCatalogKeys cannot be "${t}" — use a school grade team (e.g. Admin, 5).`,
+      };
+    }
+    gradeKeysRaw.push(t);
+  }
 
   const { keys: gradeCatalogKeys, rejected } = resolveGradeCatalogKeys(
     gradeKeysRaw,
@@ -114,7 +137,7 @@ export function parseSchoolRosterRecord(
     return { ok: false, error: "gradeCatalogKeys: no valid keys for this school" };
   }
 
-  const placement = validatePlacement(schoolWide, gradeCatalogKeys);
+  const placement = validatePlacement(gradeCatalogKeys);
   if (placement) return { ok: false, error: placement };
 
   const workEmail = optionalEmail(
@@ -163,8 +186,7 @@ export function parseSchoolRosterRecord(
       lastName,
       ...birthParsed,
       recipientType,
-      schoolWide,
-      gradeCatalogKeys: schoolWide ? [] : gradeCatalogKeys,
+      gradeCatalogKeys,
       workEmail,
       giftEmail,
       locationLabel,
@@ -183,7 +205,6 @@ export type SerializedSchoolRoster = {
   birthDay: number;
   birthYear?: number;
   recipientType: RecipientType;
-  schoolWide: boolean;
   gradeCatalogKeys: string[];
   workEmail?: string;
   giftEmail?: string;
@@ -208,7 +229,6 @@ export function serializeSchoolRoster(
     birthDay: doc.birthDay,
     birthYear: doc.birthYear,
     recipientType: doc.recipientType,
-    schoolWide: doc.schoolWide,
     gradeCatalogKeys: [...(doc.gradeCatalogKeys ?? [])],
     workEmail: doc.workEmail,
     giftEmail: doc.giftEmail,

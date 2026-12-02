@@ -51,7 +51,6 @@ export async function PATCH(request: Request, context: RouteContext) {
     birthDay: raw.birthDay ?? existing.birthDay,
     birthYear: raw.birthYear !== undefined ? raw.birthYear : existing.birthYear,
     recipientType: raw.recipientType ?? existing.recipientType,
-    schoolWide: raw.schoolWide ?? existing.schoolWide,
     gradeCatalogKeys: raw.gradeCatalogKeys ?? existing.gradeCatalogKeys,
     workEmail: raw.workEmail ?? existing.workEmail,
     giftEmail: raw.giftEmail ?? existing.giftEmail,

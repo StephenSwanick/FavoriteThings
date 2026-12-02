@@ -1,6 +1,11 @@
 "use client";
 
-import { AssignCoordinatorRoleForm } from "./AssignCoordinatorRoleForm";
+import { useState } from "react";
+import {
+  CoordinatorTasksPanel,
+  type PendingTaskSelection,
+} from "./CoordinatorTasksPanel";
+import { CoordinatorStaffRosterPanel } from "./CoordinatorStaffRosterPanel";
 import { CollapsibleSection } from "./CollapsibleSection";
 
 export function CoordinatorPanel({
@@ -8,16 +13,14 @@ export function CoordinatorPanel({
 }: {
   schools: { id: string; name: string; slug: string }[];
 }) {
+  const [pendingSelection, setPendingSelection] =
+    useState<PendingTaskSelection | null>(null);
+  const [tasksOpen, setTasksOpen] = useState(false);
+
   return (
     <div className="space-y-4">
-      <CollapsibleSection title="Grade coordinator">
-        <p className="text-sm leading-snug text-muted-foreground">
-          Treat checklists, delivery boards, and grade-scoped tools will live
-          here. Your schools:
-        </p>
-        {schools.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No schools assigned.</p>
-        ) : (
+      {schools.length > 1 ? (
+        <CollapsibleSection title="Your schools">
           <ul className="list-inside list-disc text-sm text-foreground">
             {schools.map((s) => (
               <li key={s.id}>
@@ -26,15 +29,25 @@ export function CoordinatorPanel({
               </li>
             ))}
           </ul>
-        )}
-      </CollapsibleSection>
-      <CollapsibleSection title="Invite a coordinator">
-        <AssignCoordinatorRoleForm
-          schools={schools}
-          schoolIdOptional={schools.length === 1}
-          requireRosterEntry
-        />
-      </CollapsibleSection>
+        </CollapsibleSection>
+      ) : null}
+
+      <CoordinatorStaffRosterPanel
+        schools={schools}
+        defaultSectionOpen
+        onCreateTask={(payload) => {
+          setPendingSelection(payload);
+          setTasksOpen(true);
+        }}
+      />
+
+      <CoordinatorTasksPanel
+        schools={schools}
+        pendingSelection={pendingSelection}
+        onClearPending={() => setPendingSelection(null)}
+        sectionOpen={tasksOpen}
+        onSectionOpenChange={setTasksOpen}
+      />
     </div>
   );
 }

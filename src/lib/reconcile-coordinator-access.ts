@@ -31,6 +31,7 @@ export async function reconcileCoordinatorRolesFromSchoolRosters(params: {
   });
 
   const entitledSchoolIds = new Set<string>();
+  const gradeKeysBySchoolId = new Map<string, string[]>();
 
   for (const school of schools) {
     const entry = school.schoolCoordinators?.find(
@@ -43,6 +44,7 @@ export async function reconcileCoordinatorRolesFromSchoolRosters(params: {
 
     const schoolId = String(school._id);
     entitledSchoolIds.add(schoolId);
+    gradeKeysBySchoolId.set(schoolId, [...(entry.gradeCatalogKeys ?? [])]);
 
     let dirty = false;
     if (entry.clerkUserId !== params.clerkUserId) {
@@ -70,12 +72,14 @@ export async function reconcileCoordinatorRolesFromSchoolRosters(params: {
 
   for (const schoolId of entitledSchoolIds) {
     const index = list.findIndex((a) => String(a.schoolId) === schoolId);
+    const gradeCatalogKeys = [...(gradeKeysBySchoolId.get(schoolId) ?? [])];
     if (index >= 0) {
       const existing = list[index]!;
       list[index] = {
         ...existing,
         status: "active",
         roles: setSchoolRoleFlag(existing.roles, "coordinator", true),
+        gradeCatalogKeys,
       };
     } else {
       list.push({
@@ -83,6 +87,7 @@ export async function reconcileCoordinatorRolesFromSchoolRosters(params: {
         status: "active",
         roles: { ...emptySchoolRoleFlags(), coordinator: true },
         gradeIds: [],
+        gradeCatalogKeys,
       });
     }
   }
@@ -97,6 +102,7 @@ export async function reconcileCoordinatorRolesFromSchoolRosters(params: {
       list[i] = {
         ...access,
         roles: setSchoolRoleFlag(flags, "coordinator", false),
+        gradeCatalogKeys: [],
       };
     }
   }

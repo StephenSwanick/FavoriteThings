@@ -197,8 +197,29 @@ Clerk redirect URLs on local (2026-11-30): `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `SI
 
 ### Next build
 
-- [ ] `gradeCatalogKeys` on `schoolAccess` from roster; recipient reconcile from `schoolRoster`
-- [ ] Coordinator workspace tools (treat checklist)
+- [x] Coordinator treat checklists (`schoolTasks`) — Session 10
+- [ ] Recipient reconcile from `schoolRoster`
+- [ ] Bulk wizard: grade / recipient-type filters; dedupe active monthly tasks
+
+---
+
+## Session 10 — Coordinator tasks + bulk Birthday Treat (2026-12-02, local)
+
+### Done
+
+- [x] **`admin.taskTemplates`** — catalog doc; FT Admin panel; `birthday_treat` default.
+- [x] **`schools.schoolTasks[]`** — embedded tasks; subtasks per roster row; member peers can manage.
+- [x] APIs: `/api/school/school-tasks` (+ `[id]`, **`/bulk`**), `/api/school/task-templates`, `/api/admin/task-templates`, `/api/school/coordinator-staff-roster`.
+- [x] **Coordinator:** staff roster panel (grade scope, filters, select-all below list), Tasks panel (create from selection), **Bulk create by birth month** modal + preview (`dryRun`).
+- [x] **School Admin:** read-only tasks (`view=school_admin`); roster **`schoolWide` removed** — `gradeCatalogKeys` only.
+- [x] **`syncUserFromClerk`** — retry on Mongoose `VersionError` (parallel authed requests).
+- [x] **`DISCUSSION.md`** — coordinator tasks + bulk rules documented.
+
+### Next build
+
+- [ ] Parent treat slots / claim flow (separate from checklist tasks)
+- [ ] Bulk filters (5th-grade teachers only, etc.) in modal UI
+- [ ] Push + Vercel smoke (if not already from this commit)
 
 ---
 
@@ -246,11 +267,12 @@ Work only in this local folder. Do not mention other git hosts.
 
 I am on Windows at C:\Users\steph\Projects\FavoriteThings.
 
-Progress: Favorites platform catalog + school templates work in `dev`; Cannon School verified in Compass.
+Progress: Favorites + grades + school roster/coordinators + **coordinator task checklists** (incl. bulk Birthday Treat by month) in `dev`; Cannon School verified.
 
 Next (in order):
-1) Push `main` to GitHub; Vercel env + smoke prod /dashboard.
-2) Grades → recipients → coordinators → recipient favorites form.
+1) Vercel env + smoke prod `/dashboard`.
+2) Recipient favorites form; parent treat slots / claim flow.
+3) Bulk task wizard: optional grade/type filters, dedupe warnings.
 
 Rules: No large code unless explicitly requested. GitHub = source of truth.
 ```
@@ -273,4 +295,4 @@ Rules: No large code unless explicitly requested. GitHub = source of truth.
 
 ---
 
-*Updated 2026-11-30 — session 4 (favorites templates) appended.*
+*Updated 2026-12-02 — session 10 (coordinator tasks + bulk Birthday Treat).*

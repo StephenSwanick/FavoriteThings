@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FtAdminFavoriteFieldsPanel } from "./FtAdminFavoriteFieldsPanel";
 import { FtAdminGradeLevelsPanel } from "./FtAdminGradeLevelsPanel";
+import { FtAdminTaskTemplatesPanel } from "./FtAdminTaskTemplatesPanel";
+import { SchoolAdminTasksPanel } from "./SchoolAdminTasksPanel";
 import { SchoolAdminFavoritesTemplatePanel } from "./SchoolAdminFavoritesTemplatePanel";
 import { SchoolAdminGradesTemplatePanel } from "./SchoolAdminGradesTemplatePanel";
 import { AssignCoordinatorRoleForm } from "./AssignCoordinatorRoleForm";
@@ -274,7 +276,7 @@ function FtAdminSchoolsPanel() {
           Mongo database:{" "}
           <span className="font-medium text-foreground">{database}</span>
           {" "}
-          · collections <span className="font-medium">admin</span> (roles, favoriteFields, gradeLevels),{" "}
+          · collections <span className="font-medium">admin</span> (roles, favoriteFields, gradeLevels, taskTemplates),{" "}
           <span className="font-medium">schools</span> (incl.{" "}
           <span className="font-medium">schoolRoster</span>),{" "}
           <span className="font-medium">users</span>
@@ -285,6 +287,9 @@ function FtAdminSchoolsPanel() {
       </CollapsibleSection>
       <CollapsibleSection title="Grade level catalog">
         <FtAdminGradeLevelsPanel />
+      </CollapsibleSection>
+      <CollapsibleSection title="Task templates">
+        <FtAdminTaskTemplatesPanel />
       </CollapsibleSection>
       <CollapsibleSection title="Assign School Admin">
         <FtAdminAssignSchoolAdmin
@@ -418,6 +423,9 @@ function SchoolAdminPanel({
       </CollapsibleSection>
       <CollapsibleSection title="Grades template">
         <SchoolAdminGradesTemplatePanel schools={schools} />
+      </CollapsibleSection>
+      <CollapsibleSection title="Coordinator tasks" viewOnly>
+        <SchoolAdminTasksPanel schools={schools} />
       </CollapsibleSection>
     </div>
   );

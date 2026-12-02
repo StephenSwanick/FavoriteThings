@@ -12,7 +12,10 @@ export interface ISchoolAccess {
   status: SchoolAccessStatus;
   assignedBy?: string;
   assignedAt?: Date;
+  /** @deprecated use gradeCatalogKeys */
   gradeIds?: Types.ObjectId[];
+  /** Coordinator: grade teams from linked `schoolCoordinators` row. */
+  gradeCatalogKeys?: string[];
 }
 
 export interface IPlatformRoleFlags {
@@ -59,6 +62,7 @@ const schoolAccessSchema = new Schema<ISchoolAccess>(
     assignedBy: String,
     assignedAt: Date,
     gradeIds: [{ type: Schema.Types.ObjectId }],
+    gradeCatalogKeys: { type: [String], default: undefined },
   },
   { _id: false },
 );

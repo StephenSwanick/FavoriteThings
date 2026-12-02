@@ -286,7 +286,7 @@ Resolve link by **`users.clerkUserId`**. Optional reverse lookup: find roster ro
 
 | Data | School Admin | Linked Clerk user |
 |------|:------------:|:-----------------:|
-| Name, birthday, `recipientType`, `gradeCatalogKeys`, `schoolWide`, `status` | ✓ | — |
+| Name, birthday, `recipientType`, `gradeCatalogKeys`, `status` | ✓ | — |
 | `schoolRoster.favoriteAnswers` | ✓ while **unlinked** | ✓ **overwrite** when **linked** (school-facing favorites only) |
 | Personal / off-school favorites (future) | — | optional on **`users`**, not on school board |
 
@@ -298,11 +298,11 @@ On **unlink:** clear `clerkUserId` / `linkedUserId` on the roster subdoc; **reta
 
 **Storage:** `schools.schoolRoster[]` (embedded subdocs with their own `_id`).
 
-**Required:** `firstName`, `lastName`, `birthMonth` (1–12), `birthDay` (1–31), `recipientType` (`teacher` \| `aide` \| `bus` \| `office` \| `other`; import aliases `admin`→`office`, `driver`→`bus`), placement: `schoolWide: true` **or** `gradeCatalogKeys[]` non-empty (validated against `schools.gradesTemplate`).
+**Required:** `firstName`, `lastName`, `birthMonth` (1–12), `birthDay` (1–31), `recipientType` (`teacher` \| `aide` \| `bus` \| `office` \| `other`; import aliases `admin`→`office`, `driver`→`bus`), placement: `gradeCatalogKeys[]` non-empty (validated against `schools.gradesTemplate`).
 
 **Optional:** `birthYear`, `workEmail`, `giftEmail`, `locationLabel`, `favoriteAnswers` (enabled template keys only), `status` (`active` \| `inactive`). Link fields (`linkStatus`, `clerkUserId`, `linkedProfileId` / future `linkedUserId`) default **unlinked**.
 
-**UI:** placement flag labeled **All** (field remains `schoolWide` in Mongo/CSV).
+**UI:** grade teams from the school’s grades template (toggle per team on add/edit).
 
 **Bulk import (School Admin):** `.csv` or `.xlsx` (first sheet); dry-run **Check rows**; partial import with per-row errors. `gradeCatalogKeys` accepts catalog keys (`5`, `custom.admin`) or **custom grade labels** (e.g. `Admin` → `custom.admin`). Favorite columns = template field keys; select options **not** validated on import yet.
 
@@ -322,6 +322,24 @@ Display name in UI: `firstName` + `lastName`.
 
 APIs: `GET/POST /api/school/school-coordinators`, `PATCH/DELETE …/[id]`.
 
+### Coordinator tasks (treat checklists) — implemented 2026-12-02
+
+**Problem:** Grade coordinators need a **checklist per treat run** (who brings what), not a separate “slots” collection yet.
+
+**Platform catalog:** `admin` collection, document `_id: "taskTemplates"` — template keys, titles, order, `active` \| `deprecated`. FT Admin UI seeds **Birthday Treat** (`birthday_treat`) on first read.
+
+**School instances:** `schools.schoolTasks[]` (embedded). One task = one template/custom title + **`subtasks[]`** with one row per **`schoolRoster`** entry (`rosterEntryId`, label e.g. `March — Crewson, Cally`, `done`, audit). Status: `active` \| `complete` \| `archived`. **Members:** creator + optional invited linked coordinators (`memberClerkUserIds`); any member may toggle subtasks, archive, delete.
+
+**Coordinator scope:** Staff visible when `gradeCatalogKeys` overlaps the coordinator’s keys (`users.schoolAccess[].gradeCatalogKeys` or linked `schoolCoordinators` row). Roster **no longer uses `schoolWide`** — placement is **`gradeCatalogKeys[]` only**.
+
+**UI (coordinator):** Staff roster (filters, select-all below list) → **Create task (N)** opens Tasks panel; **Bulk create (by birth month)** modal. **School Admin:** read-only Tasks section (`view=school_admin`).
+
+**Bulk by birth month (v1):** `POST /api/school/school-tasks/bulk` with `splitBy: "birth_month"`. Creates one task per calendar month that has **≥1** matching staff in scope (`Birthday Treat · March`, etc.). **Skip** months with zero matches; **skip** individuals with missing/invalid `birthMonth` (1–12) — count only, no error. Optional future: `filter.gradeCatalogKeys`, `filter.recipientTypes`. Preview via `dryRun: true`.
+
+APIs: `GET/POST /api/school/school-tasks`, `PATCH/DELETE …/[id]`, `POST …/bulk`; `GET /api/school/task-templates`; `GET/POST /api/admin/task-templates`; `GET /api/school/coordinator-staff-roster`.
+
+**Auth note:** `syncUserFromClerk` retries on Mongoose `VersionError` when parallel API calls update the same user doc.
+
 ### `users` (Clerk accounts — implemented)
 
 Created/updated on Clerk sign-in (`syncUserFromClerk`): `clerkUserId`, `email`, mirrors, `schoolAccess[]`, optional `platformRoles.ft_admin`. **Parents and recipients** are role flags on `schoolAccess`; **coordinators** are listed on the school first (`schoolCoordinators`), then mirrored to `schoolAccess` when linked.
@@ -338,7 +356,7 @@ Future (optional): `users.personalFavorites` or similar for off-school gifting �
 
 | # | Area | What School Admin does | Data / UI (conceptual) |
 |---|------|------------------------|-------------------------|
-| 1 | **School staff roster** | Create/manage **`schoolRoster`** rows; manual add, **CSV/Excel import**, deactivate. Assign **`gradeCatalogKeys`** or **All** (`schoolWide`). Optional pre-fill favorites; **link to `users`** via Clerk later. | `schools.schoolRoster[]` |
+| 1 | **School staff roster** | Create/manage **`schoolRoster`** rows; manual add, **CSV/Excel import**, deactivate. Assign **`gradeCatalogKeys`**. Optional pre-fill favorites; **link to `users`** via Clerk later. | `schools.schoolRoster[]` |
 | 2 | **Favorites template** | Define **what** each recipient is asked to fill out: which fields, required vs optional, labels/help. Platform ships defaults; school toggles and light customization. **Recipients edit values**, not the schema. | Per-school template doc (v1: one school-wide template; v2: optional per `recipientType`) |
 | 3 | **Coordinators** | Create/manage **`schoolCoordinators`** rows (name, work email, **`gradeCatalogKeys`**); manual add, edit, deactivate. **Link to `users`** via Clerk later → set `coordinator: true` + matching grades on `schoolAccess`. | `schools.schoolCoordinators[]` → `users.schoolAccess` when linked |
 | 4 | **Grades / teams** | Enable platform grade keys (PK–12) plus school-only `custom.*` groups (bus, admin, etc.)—same pattern as favorites template. | `schools.gradesTemplate` + `admin.gradeLevels` |
@@ -421,7 +439,7 @@ Grade “teams” are **keys** on `schools.gradesTemplate` plus labels from `adm
 
 See **Dual roster** above for linking rules. Legacy flat favorite columns (coffee, dietaryNotes, etc.) are **replaced** by template-keyed `favoriteAnswers` on the roster document.
 
-**Grade assignment on roster:** `gradeCatalogKeys[]` and/or `schoolWide: true` (e.g. nurse). Bus drivers typically use a **custom** key such as `custom.bus_drivers`, not only `schoolWide`.
+**Grade assignment on roster:** `gradeCatalogKeys[]` required (e.g. `5`, `custom.admin`, `custom.bus_drivers`).
 
 ### Treat (per recipient, per week or event)
 
@@ -583,9 +601,13 @@ Same parent, two schools (e.g. move or divorced households): two allowance rows,
 | FT Admin: schools CRUD, assign School Admin | Shipped on `main` (local tested) |
 | `admin.roles` catalog, `users.schoolAccess` | Shipped |
 | FT Admin: platform favorite field catalog (`admin.favoriteFields`) | Shipped |
+| FT Admin: task template catalog (`admin.taskTemplates`) | Shipped (Birthday Treat seeded) |
 | School Admin: `schools.favoritesTemplate` (enable catalog + `custom.*`) | Shipped (local tested) |
-| School Admin: grades, staff roster, coordinators | **Design / not built** |
+| School Admin: grades, staff roster, coordinators | Shipped (local; Cannon verified) |
+| School Admin: read-only coordinator tasks | Shipped |
+| Coordinator: staff roster, tasks, bulk by birth month | Shipped (local tested) |
 | Recipient favorites form (answers from template) | **Not built** |
+| Treat slots / parent claim (per DISCUSSION “Treat” entity) | **Not built** — tasks cover coordinator checklist v1 |
 | Clerk post-sign-in → `/dashboard` | Env + pages; verify on localhost |
 
 ## Repo
