@@ -214,12 +214,15 @@ Clerk redirect URLs on local (2026-11-30): `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `SI
 - [x] **School Admin:** read-only tasks (`view=school_admin`); roster **`schoolWide` removed** — `gradeCatalogKeys` only.
 - [x] **`syncUserFromClerk`** — retry on Mongoose `VersionError` (parallel authed requests).
 - [x] **`DISCUSSION.md`** — coordinator tasks + bulk rules documented.
+- [x] **Vercel build** — TypeScript fixes (`SchoolAdminSchoolRosterPanel` null-safe `readApiJson`; `school-task-bulk-by-month` `RosterSubdoc`); prod deploy on `2b93b8d`.
+- [x] **Coordinator UX** — task sections (Create bulk / In progress / Completed, collapsed by default); roster Excel import via row objects + `readApiJson`.
+- [x] **School Admin roster** — **Edit** opens centered modal (no scroll-to-bottom form); **Add staff** stays inline.
 
 ### Next build
 
 - [ ] Parent treat slots / claim flow (separate from checklist tasks)
 - [ ] Bulk filters (5th-grade teachers only, etc.) in modal UI
-- [ ] Push + Vercel smoke (if not already from this commit)
+- [ ] Vercel env + smoke prod `/dashboard` (ongoing)
 
 ---
 
@@ -295,4 +298,4 @@ Rules: No large code unless explicitly requested. GitHub = source of truth.
 
 ---
 
-*Updated 2026-12-02 — session 10 (coordinator tasks + bulk Birthday Treat).*
+*Updated 2026-12-02 — session 10 (coordinator tasks, prod build, roster edit modal).*

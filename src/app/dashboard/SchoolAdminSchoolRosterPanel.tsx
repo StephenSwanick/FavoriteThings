@@ -104,6 +104,241 @@ function Message({ error, message }: { error?: string; message?: string }) {
   );
 }
 
+const btnSecondaryClass =
+  "rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted/40";
+
+function closeRosterForm(
+  setForm: React.Dispatch<React.SetStateAction<FormState | null>>,
+  setEditingId: React.Dispatch<React.SetStateAction<string | null>>,
+) {
+  setForm(null);
+  setEditingId(null);
+}
+
+function SchoolRosterEntryForm({
+  editingId,
+  form,
+  setForm,
+  gradeOptions,
+  gradeKeys,
+  favoriteFields,
+  showFavoriteFields,
+  pending,
+  error,
+  onSave,
+  onCancel,
+  className = "space-y-4",
+  showHeading = true,
+}: {
+  editingId: string | null;
+  form: FormState;
+  setForm: React.Dispatch<React.SetStateAction<FormState | null>>;
+  gradeOptions: GradeOption[];
+  gradeKeys: string[];
+  favoriteFields: FavoriteField[];
+  showFavoriteFields: boolean;
+  pending: boolean;
+  error?: string;
+  onSave: (e: React.FormEvent) => void;
+  onCancel: () => void;
+  className?: string;
+  showHeading?: boolean;
+}) {
+  return (
+    <form onSubmit={onSave} className={className}>
+      {showHeading ? (
+        <h3 className="text-sm font-semibold">
+          {editingId ? "Edit roster entry" : "New roster entry"}
+        </h3>
+      ) : null}
+      {error ? (
+        <p className="text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <input
+          className={fieldClass}
+          placeholder="First name"
+          required
+          value={form.firstName}
+          onChange={(e) =>
+            setForm((f) => (f ? { ...f, firstName: e.target.value } : f))
+          }
+        />
+        <input
+          className={fieldClass}
+          placeholder="Last name"
+          required
+          value={form.lastName}
+          onChange={(e) =>
+            setForm((f) => (f ? { ...f, lastName: e.target.value } : f))
+          }
+        />
+        <input
+          className={fieldClass}
+          placeholder="Birth month (1–12)"
+          required
+          inputMode="numeric"
+          value={form.birthMonth}
+          onChange={(e) =>
+            setForm((f) => (f ? { ...f, birthMonth: e.target.value } : f))
+          }
+        />
+        <input
+          className={fieldClass}
+          placeholder="Birth day (1–31)"
+          required
+          inputMode="numeric"
+          value={form.birthDay}
+          onChange={(e) =>
+            setForm((f) => (f ? { ...f, birthDay: e.target.value } : f))
+          }
+        />
+        <input
+          className={fieldClass}
+          placeholder="Birth year (optional)"
+          inputMode="numeric"
+          value={form.birthYear}
+          onChange={(e) =>
+            setForm((f) => (f ? { ...f, birthYear: e.target.value } : f))
+          }
+        />
+        <select
+          className={fieldClass}
+          value={form.recipientType}
+          onChange={(e) =>
+            setForm((f) => (f ? { ...f, recipientType: e.target.value } : f))
+          }
+        >
+          {RECIPIENT_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </div>
+      <fieldset className="space-y-2 rounded-lg border border-border p-3">
+        <legend className="px-1 text-sm font-semibold">
+          Grade teams at this school
+        </legend>
+        {gradeOptions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No teams enabled. School Admin → Grades template → enable 5–8,
+            Admin, etc.
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Toggle every team this person belongs to (e.g.{" "}
+              <span className="font-medium text-foreground">Admin</span> for
+              office staff coordinators own).
+            </p>
+            <ul className="space-y-1">
+              {gradeOptions.map((g) => (
+                <li key={g.key}>
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form.gradeCatalogKeys[g.key])}
+                      onChange={(e) =>
+                        setForm((f) =>
+                          f
+                            ? {
+                                ...f,
+                                gradeCatalogKeys: {
+                                  ...f.gradeCatalogKeys,
+                                  [g.key]: e.target.checked,
+                                },
+                              }
+                            : f,
+                        )
+                      }
+                    />
+                    <span className="font-medium">{g.label}</span>
+                    <span className="text-muted-foreground">({g.key})</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </fieldset>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <input
+          className={fieldClass}
+          placeholder="Work email"
+          type="email"
+          value={form.workEmail}
+          onChange={(e) =>
+            setForm((f) => (f ? { ...f, workEmail: e.target.value } : f))
+          }
+        />
+        <input
+          className={fieldClass}
+          placeholder="Gift email"
+          type="email"
+          value={form.giftEmail}
+          onChange={(e) =>
+            setForm((f) => (f ? { ...f, giftEmail: e.target.value } : f))
+          }
+        />
+        <input
+          className={`${fieldClass} sm:col-span-2`}
+          placeholder="Location (room, route, office)"
+          value={form.locationLabel}
+          onChange={(e) =>
+            setForm((f) =>
+              f ? { ...f, locationLabel: e.target.value } : f,
+            )
+          }
+        />
+      </div>
+      {showFavoriteFields ? (
+        <fieldset className="space-y-2 rounded-lg border border-dashed border-border p-3">
+          <legend className="px-1 text-sm font-medium">
+            Favorites (optional)
+          </legend>
+          {favoriteFields.map((f) => (
+            <div key={f.key} className="space-y-1">
+              <label className="text-sm font-medium" htmlFor={`fav-${f.key}`}>
+                {f.label}
+                {f.required ? " *" : ""}
+              </label>
+              <input
+                id={`fav-${f.key}`}
+                className={fieldClass}
+                value={form.favoriteAnswers[f.key] ?? ""}
+                onChange={(e) =>
+                  setForm((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          favoriteAnswers: {
+                            ...prev.favoriteAnswers,
+                            [f.key]: e.target.value,
+                          },
+                        }
+                      : prev,
+                  )
+                }
+              />
+            </div>
+          ))}
+        </fieldset>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="btn-primary" disabled={pending}>
+          {pending ? "Saving…" : editingId ? "Save changes" : "Add to roster"}
+        </button>
+        <button type="button" className="btn-secondary" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function SchoolAdminSchoolRosterPanel({
   schools,
 }: {
@@ -534,203 +769,63 @@ export function SchoolAdminSchoolRosterPanel({
         )}
       </ul>
 
-      {form ? (
-        <form onSubmit={onSave} className="space-y-4 rounded-lg border border-border p-4">
-          <h3 className="text-sm font-semibold">
-            {editingId ? "Edit roster entry" : "New roster entry"}
-          </h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <input
-              className={fieldClass}
-              placeholder="First name"
-              required
-              value={form.firstName}
-              onChange={(e) =>
-                setForm((f) => (f ? { ...f, firstName: e.target.value } : f))
+      {form && editingId ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal
+          aria-labelledby="sa-roster-edit-title"
+        >
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-border bg-card p-4 shadow-lg">
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <h2 id="sa-roster-edit-title" className="text-base font-semibold">
+                Edit roster entry
+              </h2>
+              <button
+                type="button"
+                className={btnSecondaryClass}
+                onClick={() => closeRosterForm(setForm, setEditingId)}
+                aria-label="Close"
+              >
+                Close
+              </button>
+            </div>
+            <SchoolRosterEntryForm
+              editingId={editingId}
+              form={form}
+              setForm={setForm}
+              gradeOptions={gradeOptions}
+              gradeKeys={gradeKeys}
+              favoriteFields={favoriteFields}
+              showFavoriteFields={
+                favoriteFields.length > 0 &&
+                entries.find((x) => x.id === editingId)?.linkStatus !== "linked"
               }
-            />
-            <input
-              className={fieldClass}
-              placeholder="Last name"
-              required
-              value={form.lastName}
-              onChange={(e) =>
-                setForm((f) => (f ? { ...f, lastName: e.target.value } : f))
-              }
-            />
-            <input
-              className={fieldClass}
-              placeholder="Birth month (1–12)"
-              required
-              inputMode="numeric"
-              value={form.birthMonth}
-              onChange={(e) =>
-                setForm((f) => (f ? { ...f, birthMonth: e.target.value } : f))
-              }
-            />
-            <input
-              className={fieldClass}
-              placeholder="Birth day (1–31)"
-              required
-              inputMode="numeric"
-              value={form.birthDay}
-              onChange={(e) =>
-                setForm((f) => (f ? { ...f, birthDay: e.target.value } : f))
-              }
-            />
-            <input
-              className={fieldClass}
-              placeholder="Birth year (optional)"
-              inputMode="numeric"
-              value={form.birthYear}
-              onChange={(e) =>
-                setForm((f) => (f ? { ...f, birthYear: e.target.value } : f))
-              }
-            />
-            <select
-              className={fieldClass}
-              value={form.recipientType}
-              onChange={(e) =>
-                setForm((f) => (f ? { ...f, recipientType: e.target.value } : f))
-              }
-            >
-              {RECIPIENT_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </div>
-          <fieldset className="space-y-2 rounded-lg border border-border p-3">
-            <legend className="px-1 text-sm font-semibold">
-              Grade teams at this school
-            </legend>
-            {gradeOptions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No teams enabled. School Admin → Grades template → enable 5–8,
-                Admin, etc.
-              </p>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  Toggle every team this person belongs to (e.g.{" "}
-                  <span className="font-medium text-foreground">Admin</span> for
-                  office staff coordinators own).
-                </p>
-                <ul className="space-y-1">
-                  {gradeOptions.map((g) => (
-                    <li key={g.key}>
-                      <label className="flex cursor-pointer items-center gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(form.gradeCatalogKeys[g.key])}
-                          onChange={(e) =>
-                            setForm((f) =>
-                              f
-                                ? {
-                                    ...f,
-                                    gradeCatalogKeys: {
-                                      ...f.gradeCatalogKeys,
-                                      [g.key]: e.target.checked,
-                                    },
-                                  }
-                                : f,
-                            )
-                          }
-                        />
-                        <span className="font-medium">{g.label}</span>
-                        <span className="text-muted-foreground">
-                          ({g.key})
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </fieldset>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <input
-              className={fieldClass}
-              placeholder="Work email"
-              type="email"
-              value={form.workEmail}
-              onChange={(e) =>
-                setForm((f) => (f ? { ...f, workEmail: e.target.value } : f))
-              }
-            />
-            <input
-              className={fieldClass}
-              placeholder="Gift email"
-              type="email"
-              value={form.giftEmail}
-              onChange={(e) =>
-                setForm((f) => (f ? { ...f, giftEmail: e.target.value } : f))
-              }
-            />
-            <input
-              className={`${fieldClass} sm:col-span-2`}
-              placeholder="Location (room, route, office)"
-              value={form.locationLabel}
-              onChange={(e) =>
-                setForm((f) =>
-                  f ? { ...f, locationLabel: e.target.value } : f,
-                )
-              }
+              pending={pending}
+              error={error}
+              onSave={onSave}
+              onCancel={() => closeRosterForm(setForm, setEditingId)}
+              showHeading={false}
             />
           </div>
-          {favoriteFields.length > 0 &&
-          (!editingId ||
-            entries.find((x) => x.id === editingId)?.linkStatus !==
-              "linked") ? (
-            <fieldset className="space-y-2 rounded-lg border border-dashed border-border p-3">
-              <legend className="px-1 text-sm font-medium">
-                Favorites (optional)
-              </legend>
-              {favoriteFields.map((f) => (
-                <div key={f.key} className="space-y-1">
-                  <label className="text-sm font-medium" htmlFor={`fav-${f.key}`}>
-                    {f.label}
-                    {f.required ? " *" : ""}
-                  </label>
-                  <input
-                    id={`fav-${f.key}`}
-                    className={fieldClass}
-                    value={form.favoriteAnswers[f.key] ?? ""}
-                    onChange={(e) =>
-                      setForm((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              favoriteAnswers: {
-                                ...prev.favoriteAnswers,
-                                [f.key]: e.target.value,
-                              },
-                            }
-                          : prev,
-                      )
-                    }
-                  />
-                </div>
-              ))}
-            </fieldset>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" className="btn-primary" disabled={pending}>
-              {pending ? "Saving…" : editingId ? "Save changes" : "Add to roster"}
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => {
-                setForm(null);
-                setEditingId(null);
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+        </div>
+      ) : null}
+
+      {form && !editingId ? (
+        <SchoolRosterEntryForm
+          editingId={null}
+          form={form}
+          setForm={setForm}
+          gradeOptions={gradeOptions}
+          gradeKeys={gradeKeys}
+          favoriteFields={favoriteFields}
+          showFavoriteFields={favoriteFields.length > 0}
+          pending={pending}
+          error={error}
+          onSave={onSave}
+          onCancel={() => closeRosterForm(setForm, setEditingId)}
+          className="space-y-4 rounded-lg border border-border p-4"
+        />
       ) : null}
 
       <div className="space-y-3 rounded-lg border border-dashed border-border p-4">
@@ -825,7 +920,7 @@ export function SchoolAdminSchoolRosterPanel({
         ) : null}
       </div>
 
-      <Message error={error} message={message} />
+      <Message error={editingId ? undefined : error} message={message} />
     </div>
   );
 }
